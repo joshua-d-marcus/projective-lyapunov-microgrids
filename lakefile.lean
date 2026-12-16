@@ -17,3 +17,47 @@ lean_lib CertTree2ndOrder
 
 @[default_target]
 lean_lib SecondOrderCertificate
+
+@[default_target]
+lean_lib TrajectoryStability
+
+lean_lib CosBounds where
+  roots := #[`CosBounds]
+
+lean_lib CertTreeLossy where
+  roots := #[`CertTreeLossy]
+
+lean_lib LossyRingCertificate where
+  roots := #[`LossyRingCertificate]
+
+lean_lib SOSReflect where
+  roots := #[`SOSReflect]
+
+lean_lib FiveBusSOSData
+lean_lib FiveBusLossySOS where
+  roots := #[`FiveBusLossySOS]
+
+lean_lib ThreeMachineSOSData
+lean_lib ThreeMachineLossySOS where
+  roots := #[`ThreeMachineLossySOS]
+
+@[default_target]
+lean_lib HybridCurrentLimitGFM
+
+lean_lib SparseSOSReflect
+
+@[default_target]
+lean_lib NineBusSparseSOS
+
+@[default_target]
+lean_lib RobustParameterCert
+
+@[default_target]
+lean_lib CoupledPQVfCert
+
+@[default_target]
+lean_lib ProjectiveCBF where
+  roots := #[`ProjectiveCBF]
+
+@[default_target]
+lean_lib NMinus1ContingencyCert
