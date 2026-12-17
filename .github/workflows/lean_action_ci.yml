@@ -26,7 +26,7 @@ jobs:
           python3 - <<'PY'
           import re, sys
           log = open("build.log", encoding="utf-8").read()
-          if re.search(r"sorryAx|ofReduceBool", log):
+          if re.search(r"sorryAx|ofReduceBool|declaration uses 'sorry'", log):
               sys.exit("ERROR: Forbidden axiom (sorryAx or Lean.ofReduceBool) found in build output!")
           norm = " ".join(log.split())
           expected = [
@@ -36,6 +36,22 @@ jobs:
               "DroopMicrogrid.SecondOrder.certified_2nd_order_envelope",
               "DroopMicrogrid.SecondOrder.symmetrized_obstruction_2nd",
               "DroopMicrogrid.SecondOrder.omega2_iff_sublevel",
+              "DroopMicrogrid.LossyRing.omega3_subset_safe",
+              "DroopMicrogrid.LossyRing.lie_deriv_neg_lossy",
+              "DroopMicrogrid.TrajectoryStability.benchmark1_roa_theorem",
+              "DroopMicrogrid.TrajectoryStability.benchmark2_roa_theorem",
+              "DroopMicrogrid.TrajectoryStability.benchmark3_roa_theorem",
+              "DroopMicrogrid.TrajectoryStability.benchmark4_roa_theorem",
+              "DroopMicrogrid.TrajectoryStability.benchmark5_roa_theorem",
+              "DroopMicrogrid.HybridCurrentLimitGFM.benchmark6_hybrid_roa_theorem",
+              "DroopMicrogrid.NineBusSparseSOS.benchmark7_9bus_roa_theorem",
+              "DroopMicrogrid.CoupledPQVfCert.coupled_pqvf_roa_theorem",
+              "DroopMicrogrid.NMinus1ContingencyCert.n_minus_1_simultaneous_roa_theorem",
+              "DroopMicrogrid.RobustParameterCert.affine_polytope_decay",
+              "DroopMicrogrid.RobustParameterCert.robust_box_2d_all_parameters_nonneg",
+              "DroopMicrogrid.ProjectiveCBF.cbf_closed_form_filter_valid",
+              "DroopMicrogrid.ProjectiveCBF.cbf_closed_form_min_norm",
+              "DroopMicrogrid.ProjectiveCBF.cbf_barrier_forward_invariant",
           ]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for thm in expected:
@@ -45,7 +61,7 @@ jobs:
               axioms = {a.strip() for a in m.group(1).split(",") if a.strip()}
               if not axioms.issubset(allowed):
                   sys.exit(f"ERROR: Non-standard axioms for {thm}: {axioms - allowed}")
-          print("All 6 Lean 4 theorems verified with strictly standard axioms.")
+          print(f"All {len(expected)} audited Lean 4 theorems use only standard axioms.")
           PY
 
       - name: Verify exact-rational SOS witnesses and deterministic tree regeneration

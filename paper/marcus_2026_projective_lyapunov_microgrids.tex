@@ -1,0 +1,776 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[margin=0.92in, headheight=14pt]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{lmodern}
+\usepackage{fancyhdr}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{navy}{RGB}{22,48,88}
+\definecolor{slate}{RGB}{65,78,94}
+\definecolor{boxbg}{RGB}{244,247,251}
+\definecolor{boxborder}{RGB}{186,204,226}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{remark}[theorem]{Remark}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{slate}\textit{Projective Rational Lyapunov Envelopes for Droop-Controlled Microgrids}}
+\fancyhead[R]{\footnotesize\color{slate}\textit{Machine-Verified in Lean 4}}
+\fancyfoot[C]{\footnotesize\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+\fancypagestyle{plain}{
+  \fancyhf{}
+  \fancyfoot[C]{\footnotesize\thepage}
+  \renewcommand{\headrulewidth}{0pt}
+}
+
+\hypersetup{
+  pdftitle={Formally Verified Projective Rational Lyapunov Envelopes for Droop-Controlled Microgrids},
+  pdfauthor={Joshua D. Marcus},
+  colorlinks=true,
+  linkcolor=navy,
+  citecolor=navy,
+  urlcolor=navy
+}
+
+\emergencystretch=1.5em
+\begin{document}
+\thispagestyle{plain}
+
+\begin{center}
+  {\Large\bfseries\color{navy} Formally Verified Projective Rational Lyapunov Envelopes\\[4pt]
+  for Droop-Controlled Microgrids\par}
+  \vspace{0.8em}
+  {\normalsize\bfseries Joshua D. Marcus\par}
+  \vspace{0.2em}
+  {\small\color{slate} Independent Researcher \quad$\cdot$\quad December 2026 \quad$\cdot$\quad MIT License (Lean 4 / Mathlib4 \texttt{v4.16.0})\par}
+  \vspace{0.25em}
+  {\small\color{navy} Code \& Lean 4 Verification: \url{https://github.com/joshua-d-marcus/projective-lyapunov-microgrids}\par}
+  \vspace{0.6em}
+  {\color{boxborder}\rule{\textwidth}{0.8pt}}
+\end{center}
+\vspace{0.2em}
+
+\begin{abstract}
+\noindent
+Certifying large Regions of Attraction (RoA) inside hard phase-angle and frequency limits ($|\theta_i - \theta_j| \le \gamma_{\max} < \pi/2$) near heavily loaded equilibria is a central bottleneck in transient stability analysis for inverter-based microgrids. We first prove a dimension-free \emph{Universal Quadratic Obstruction}: because every quadratic sublevel set is centrally symmetric about the equilibrium $x^*$, any quadratic Lyapunov certificate inscribed in a bounded safe polytope $\mathcal{S}$ is trapped inside the symmetrized intersection $\mathcal{S}_{\mathrm{sym}}(x^*) = \mathcal{S} \cap (2x^* - \mathcal{S})$, whose width along every active face collapses linearly to zero as that face approaches saturation.
+
+To break this symmetry barrier while preserving exact convex-ellipsoidal geometry, we synthesize \emph{Projective Rational Lyapunov Functions} $V(x) = \frac{\Delta x^\top Q \Delta x}{1 - w^\top \Delta x}$ by coupling exact rational S-lemma containment with Putinar and chordal-sparse Positivstellensatz certificates, verified inside the Lean~4 theorem prover. Across seven microgrid benchmarks spanning $d = 2$ to $d = 8$ dimensions---including lossy second-order multi-machine networks, a hybrid current-limited grid-forming inverter across discontinuous saturation, and an 8D 9-bus radial substation---projective certificates achieve up to $7.05\times$ the universal quadratic ceiling and $+45\%$--$75\%$ larger area than globally optimized degree-4 sum-of-squares polynomials, while beating the universal quadratic Critical Clearing Time ceiling by $2.72\times$ (2D) and $1.55\times$ (4D) on generation-trip disturbances. Extending the framework to coupled $P$--$Q$--$V$--$f$ voltage--angle dynamics, automated MATPOWER/PyPSA chordal synthesis, an online $2.99\,\mu\mathrm{s}$ Control Barrier Function safety filter, and simultaneous $N-1$ contingency certification under post-fault re-dispatch, all 22 modules are machine-checked without unproved assumptions.
+\end{abstract}
+
+\section{Introduction}
+
+\subsection{Motivation: Certifiable Stability Headroom in Inverter-Based Grids}
+
+For over a century, alternating-current (AC) power grids relied on the physical rotational inertia of synchronous thermal and hydroelectric turbines to ride through sudden faults and load steps. As electricity systems integrate high shares of solar, wind, and battery storage, synchronous machines are increasingly displaced by power-electronic \emph{grid-forming inverters} governed by embedded droop and virtual-inertia control laws~\cite{simpson2013,dorfler2013,poolla2024}. While inverters respond rapidly, they operate under tight angle, frequency, and current margins: under heavy power transfers, a disturbance can push line phase-angle differences $|\theta_i - \theta_j|$ past synchronization and protection limits in fractions of a second.
+
+To operate renewable-heavy networks reliably without excessive curtailment or redundant reserves, engineers require rigorous estimates of the \emph{Region of Attraction (RoA)}---the set of disturbed states guaranteed to recover to stable synchrony without ever violating hard safety constraints. In practice, time-domain simulation explores finite fault catalogs without offering formal guarantees, whereas classical analytical certificates (quadratic Lyapunov functions or energy-function sublevel sets~\cite{chiang1987}) become severely conservative near heavily loaded operating points. Narrowing the gap between what is physically stable and what can be \emph{provably certified}---and backing those certificates with machine-checked proofs---directly enlarges provably safe operating headroom.
+
+\vspace{0.45em}
+\noindent\fcolorbox{boxborder}{boxbg}{%
+\begin{minipage}{\dimexpr\textwidth-2\fboxsep-2\fboxrule\relax}
+\small
+\textbf{\color{navy} Plain-Language Summary: Breaking the Symmetry Trap.}
+Imagine a microgrid's safe operating limits as a fenced yard, and its heavily loaded operating point as a post standing near one edge of the fence. A standard quadratic stability proof tries to draw a symmetric oval centered on that post without crossing the fence---forcing the oval to stay tiny and leaving most of the safe yard uncertified. We replace that symmetric oval with a tilted, off-center bowl (a projective rational Lyapunov function) that still drains strictly downhill to the post while expanding deep into the open yard, certifying $2\times$ to $7\times$ more safe operating space across 2D--8D nonlinear, lossy, and hybrid inverter models. Every algebraic inequality and trajectory guarantee is then machine-checked inside Lean~4 (outside ODE/Filippov existence and Lebesgue integrals; see Remark~\ref{rem:boundary}), leaving zero room for algebra slips or floating-point solver errors.
+\end{minipage}%
+}
+\vspace{0.45em}
+
+\subsection{The Mathematical Bottleneck and the Verification Trust Gap}
+
+From the standpoint of nonlinear control and formal methods~\cite{simpson2013,cui2021,poolla2024}, certifying transient stability for droop-controlled networks combines two coupled challenges:
+\begin{itemize}
+  \item \textbf{Geometric asymmetry under hard polytopic constraints.} Near a heavily loaded equilibrium $x^*$, the safe polytope $\mathcal{S}$ is strongly asymmetric around $x^*$. Quadratic sublevel sets are geometrically locked inside $\mathcal{S} \cap (2x^* - \mathcal{S})$. Meanwhile, on first-order uniform droop models, $\mathcal{S}$ itself can sometimes be certified via Nagumo $\ell_\infty$ polytopic invariance; however, once realistic second-order inertia or low-pass power filtering ($M\ddot{\delta} + D\dot{\delta} = \dots$) is included, $\ell_\infty$ invariance of $\mathcal{S}$ breaks down and methods beyond both $\ell_\infty$ box invariance and a single symmetric quadratic sublevel set are needed.
+  \item \textbf{The trust gap in numerical and learned certificates.} Sum-of-squares (SOS) programs~\cite{parrilo2000,topcu2008} and neural Lyapunov certificates~\cite{cui2021,gao2021} can discover non-quadratic stability regions, but floating-point SDP solvers, sampling-based checks, and unverified SMT tolerances leave a residual trust gap. Closing this gap requires kernel-checked formal proofs~\cite{platzer2018,gokhale2024} that handle nonlinear trigonometric dynamics rigorously, including strict negativity $\dot{V}(x) < 0$ near the equilibrium singularity $\dot{V}(x^*) = 0$.
+\end{itemize}
+
+\subsection{Main Contributions and Paper Organization}
+
+\begin{enumerate}
+  \item \textbf{Universal Quadratic Obstruction (Section~\ref{sec:obstruction}):} We prove analytically a dimension-free geometric ceiling trapping every quadratic Lyapunov sublevel set inside $\mathcal{S}_{\mathrm{sym}}(x^*) = \mathcal{S} \cap (2x^* - \mathcal{S})$ (Theorem~\ref{thm:quad_obstruction}), with exact 2D area ceilings ($\frac{3\pi}{20}$ and $\frac{9\pi}{25}$) as Corollary~\ref{cor:ceilings}.
+  \item \textbf{Projective Rational Synthesis and Automated Pipeline (Sections~\ref{sec:projective}, \ref{sec:engineering}):} We introduce the projective rational ansatz $V(x) = \frac{\Delta x^\top Q \Delta x}{1 - w^\top \Delta x}$, exact rational S-lemma~\cite{polik2007} safety witnesses, and an automated verification and Lean~4 code-generation pipeline (\texttt{scripts/projective\_verify.py}) supporting JSON, MATPOWER, and PyPSA inputs.
+  \item \textbf{Two-Zone Kernel-Verified Architecture and Trajectory Stability (Section~\ref{sec:lean}):} We formalize strict Lyapunov decay ($\dot{V} < 0$ on $\Omega_c \setminus \{x^*\}$) in Lean~4 / Mathlib4 via analytic Taylor--Lagrange bounds near $x^*$ coupled with kernel-verified interval trees or pure algebraic SOS, proving ODE/hybrid forward invariance and asymptotic convergence inside Lean~4.
+  \item \textbf{2D and 4D Lossy Multi-Machine Benchmarks (Sections~\ref{sec:results}--\ref{sec:threemachine}):} We benchmark projective envelopes against classical energy, $\mathcal{S}_{\mathrm{sym}}$ ceilings, and degree-4 SOS across 2D Benchmarks~1--3 ($62.38\%$, $42.73\%$, $76.95\%$), a 4D 5-bus lossy ring (Bench.~4, $1.72\times$ quad), and a 4D Kron-reduced 3-machine lossy IEEE 9-bus network (Bench.~5, $2.19\times$ quad).
+  \item \textbf{Hybrid Current-Limiting, 8D Chordal-Sparse SOS, and Grid Extensions (Sections~\ref{sec:hybrid}--\ref{sec:v5_extensions}):} We certify a hybrid current-limited GFM inverter across discontinuous saturation (Bench.~6, $2.11\times$ quad), break the $d=8$ Gram-matrix wall via chordal-sparse SOS (Bench.~7, $246\times$ smaller Gram), verify polytopic robustness and CCT gains, and deliver 3D coupled $P$--$Q$--$V$--$f$ RoA, an online $2.99\,\mu\mathrm{s}$ CBF filter, and simultaneous $N-1$ FRT certification.
+\end{enumerate}
+
+\section{Mathematical Model and Quotient-Space Formulation}\label{sec:model}
+
+Inverter-based microgrids operating under active power--frequency droop control on a connected graph $G = (\mathcal{V}, \mathcal{E})$ with $N = |\mathcal{V}|$ buses obey the coupled nonlinear Kuramoto-type swing equations~\cite{simpson2013,dorfler2013}:
+\begin{equation}\label{eq:full_ode}
+D_i \dot{\theta}_i = P_i^* - \sum_{j \sim i} B_{ij} \sin(\theta_i - \theta_j), \qquad i \in \{0, \dots, N-1\},
+\end{equation}
+where $\theta_i(t) \in \mathbb{R}$ is the voltage phase angle at bus $i$, $D_i > 0$ is the droop damping coefficient, $B_{ij} = B_{ji} > 0$ is the effective susceptance of line $(i,j)$, and $P_i^*$ is the net active power injection satisfying $\sum_{i=0}^{N-1} P_i^* = 0$. When low-pass power measurement filtering or virtual synchronous inertia is included, each bus acquires an inertial term $M_i \ddot{\theta}_i$ (studied in Section~\ref{sec:second_order}). Physical synchronization and line protection impose hard edge-angle limits:
+\begin{equation}\label{eq:safe_set}
+|\theta_i - \theta_j| \le \gamma_{\max} < \frac{\pi}{2} \qquad \text{for all } (i,j) \in \mathcal{E}.
+\end{equation}
+
+Because~\eqref{eq:full_ode} is invariant under uniform phase shifts $\theta \mapsto \theta + \alpha \mathbf{1}$ ($\alpha \in \mathbb{R}$), strict Lyapunov certificates must be formulated on the $(N-1)$-dimensional quotient space of phase differences. For a 3-bus cyclic ring ($N=3$, $0$-indexed buses $\{0,1,2\}$), fixing bus $2$ as reference defines reduced coordinates
+\begin{equation}
+u_1 = \theta_0 - \theta_2, \qquad u_2 = \theta_1 - \theta_2, \qquad \theta_0 - \theta_1 = u_1 - u_2.
+\end{equation}
+The safe angle polytope $\mathcal{S} \subset \mathbb{R}^2$ is the centrally symmetric hexagon
+\begin{equation}
+\mathcal{S} = \bigl\{(u_1, u_2) \in \mathbb{R}^2 : |u_1| \le \gamma_{\max},\; |u_2| \le \gamma_{\max},\; |u_1 - u_2| \le \gamma_{\max}\bigr\},
+\end{equation}
+with exact Euclidean area $\operatorname{Area}(\mathcal{S}) = 3\gamma_{\max}^2$.
+
+\paragraph{Benchmark 1 Instance (3-Bus First-Order Cyclic Ring).}
+We consider the heavily loaded, asymmetric 3-bus cyclic ring with unit parameters $B_{01} = B_{12} = B_{20} = 1$, $D_0 = D_1 = D_2 = 1$, saturation bound $\gamma_{\max} = \frac{6}{5} = 1.2\text{ rad}$ ($\operatorname{Area}(\mathcal{S}) = 4.32$), and synchronized equilibrium $u^* = (u_1^*, u_2^*) = \left(\frac{9}{10}, \frac{1}{5}\right)$. At $u^*$, $f(u^*) = 0$ yields the reduced dynamics
+\begin{align}
+\dot{u}_1 &= f_1(u_1, u_2) = (P_0^* - P_2^*) - \sin(u_1 - u_2) - 2\sin u_1 - \sin u_2, \label{eq:f1}\\
+\dot{u}_2 &= f_2(u_1, u_2) = (P_1^* - P_2^*) + \sin(u_1 - u_2) - \sin u_1 - 2\sin u_2, \label{eq:f2}
+\end{align}
+where $P_0^* - P_2^* = \sin(0.7) + 2\sin(0.9) + \sin(0.2)$ and $P_1^* - P_2^* = -\sin(0.7) + \sin(0.9) + 2\sin(0.2)$. Here $u^*$ lies only $0.3\text{ rad}$ from $u_1 = 1.2$ and $0.5\text{ rad}$ from $u_1 - u_2 = 1.2$, whereas the opposite faces lie $2.1\text{ rad}$ and $1.9\text{ rad}$ away.
+
+\begin{remark}[Specification Refinement and Formalization Boundary]\label{rem:boundary}
+Two subtle issues arise when formalizing rational Lyapunov certificates: (i) quotienting out $\operatorname{span}(\mathbf{1})$ is necessary for strict positivity $V > 0$; and (ii) the unrestricted rational sublevel set $\{x : V(x) \le c\}$ contains spurious branches beyond the pole hyperplane $1 - w^\top \Delta x = 0$. Our Lean~4 specifications (\texttt{CertifiedEnvelope3} in \texttt{Spec.lean} and \texttt{CertifiedSecondOrder} in \texttt{SecondOrderCertificate.lean}) therefore pair $V$ with the explicit compact ellipsoid $\Omega_c = \{x : \Delta x^\top Q \Delta x \le c(1 - w^\top \Delta x)\}$ and require:
+\[
+x^* \in \Omega_c, \quad \Omega_c \subseteq \mathcal{S}, \quad V(x^*) = 0, \quad V(x) > 0 \text{ and } \dot{V}(x) < 0 \;\;\forall\, x \in \Omega_c \setminus \{x^*\}.
+\]
+\textbf{Exact formalization boundary:} Inside the Lean~4 kernel, our proofs verify \emph{both} the static pointwise conditions across $\mathbb{R}^2$, $\mathbb{R}^3$, $\mathbb{R}^4$, and $\mathbb{R}^8$---including \texttt{h\_sublevel} ($x \in \Omega_c \implies V(x) \le c$), exact sublevel characterizations ($x \in \Omega_c \iff L(x) > 0 \wedge V(x) \le c$), and quotient-rule derivative proofs tying derivatives directly to $V$---\emph{and} the continuous ODE/Filippov trajectory invariance and asymptotic convergence theorems across all seven benchmarks and four engineering extensions (summarized with exact Lean module and theorem names in Table~\ref{tab:master_summary}). Only ODE/Filippov solution existence (Picard--Lindel\"of) and Lebesgue area/volume integrals sit outside Lean~4.
+\end{remark}
+
+\section{General Universal Quadratic Obstruction}\label{sec:obstruction}
+
+Before introducing projective certificates, we establish why standard sublevel-set certificates collapse near heavily loaded equilibria in \emph{any} dimension.
+
+First, for the classical Bregman--cosine energy function~\cite{chiang1987}
+\begin{equation}
+V_{\mathrm{Breg}}(u) = \sum_{e \in \mathcal{E}} B_e \bigl(\cos\delta_e^* - \cos\delta_e - (\delta_e - \delta_e^*)\sin\delta_e^*\bigr),
+\end{equation}
+the Lie derivative $\dot{V}_{\mathrm{Breg}} = -\sum_i D_i^{-1}(\partial_{\theta_i} V_{\mathrm{Breg}})^2 \le 0$ is valid on any positively invariant subset of $\mathcal{S}$. However, if one uses the \emph{largest sublevel set} of $V_{\mathrm{Breg}}$ contained in $\mathcal{S}$ as the certified RoA, that sublevel set is severely penalized near high-load boundaries: $\cos\delta$ flattens as $\delta \to \pi/2$, so on Benchmark~1 the sublevel set hits $u_1 = 1.2$ at $c_{\mathrm{Breg}} \approx 0.0429$, certifying only area $0.2012$ ($4.66\%$ of $\mathcal{S}$).
+
+Quadratic Lyapunov functions $V_P(x) = (x - x^*)^\top P (x - x^*)$ ($P \succ 0$) face a sharp, universal geometric obstruction in arbitrary dimension $d$:
+
+\begin{theorem}[Universal Quadratic Obstruction on Symmetric Polytopes]\label{thm:quad_obstruction}
+Let $\mathcal{S} = \{x \in \mathbb{R}^d : |a_k^\top x| \le \gamma_k,\; k = 1, \dots, m\}$ be any bounded, centrally symmetric safe polytope (with $a_k \in \mathbb{R}^d \setminus \{0\}$ and $\gamma_k > 0$), and let $x^* \in \operatorname{int}(\mathcal{S})$ be an equilibrium. For \emph{any} symmetric positive definite matrix $P \in \mathbb{R}^{d\times d}$ and level $c > 0$ such that the ellipsoid $\mathcal{E}_{P,c} = \{x \in \mathbb{R}^d : (x - x^*)^\top P (x - x^*) \le c\} \subseteq \mathcal{S}$, we have
+\begin{equation}\label{eq:ssym_gen}
+\mathcal{E}_{P,c} \;\subseteq\; \mathcal{S}_{\mathrm{sym}}(x^*) \;:=\; \mathcal{S} \cap (2x^* - \mathcal{S}) \;=\; \bigl\{x \in \mathbb{R}^d : |a_k^\top (x - x^*)| \le \gamma_k - |a_k^\top x^*|,\; k = 1,\dots,m\bigr\}.
+\end{equation}
+In particular, if any active constraint approaches saturation ($\gamma_k - |a_k^\top x^*| \to 0$), the width of $\mathcal{E}_{P,c}$ along $a_k$ collapses linearly to zero and $\operatorname{Vol}(\mathcal{E}_{P,c}) \to 0$, regardless of how much unutilized safe volume remains on the opposite side of $x^*$.
+\end{theorem}
+
+\begin{proof}
+Because $\mathcal{E}_{P,c}$ is centrally symmetric about $x^*$, $x \in \mathcal{E}_{P,c}$ implies both $x \in \mathcal{S}$ and $2x^* - x \in \mathcal{S}$. For each face $k$, letting $\Delta_k = a_k^\top (x - x^*)$, the conditions $|a_k^\top x^* + \Delta_k| \le \gamma_k$ and $|a_k^\top x^* - \Delta_k| \le \gamma_k$ hold simultaneously if and only if $|\Delta_k| \le \gamma_k - |a_k^\top x^*|$. Hence $\mathcal{E}_{P,c} \subseteq \mathcal{S}_{\mathrm{sym}}(x^*)$, and the half-width along $a_k / \|a_k\|_2$ is at most $(\gamma_k - |a_k^\top x^*|)/\|a_k\|_2$.
+\end{proof}
+
+\begin{corollary}[Exact Quadratic Ceilings for Benchmarks 1 and 2]\label{cor:ceilings}
+Applying Theorem~\ref{thm:quad_obstruction} together with the affine-invariant fact that the maximum-area ellipse inscribed in any 2D parallelogram occupies a fraction $\pi/4$ of its area yields:
+\begin{enumerate}
+  \item \textbf{Benchmark 1 (3-bus cyclic ring, $u^* = (\frac{9}{10}, \frac{1}{5})$, $\gamma_{\max} = \frac{6}{5}$):}
+  $\mathcal{S}_{\mathrm{sym}}(u^*) = \{\frac{3}{5} \le u_1 \le \frac{6}{5},\; \frac{1}{5} \le u_1 - u_2 \le \frac{6}{5}\}$ has area $\frac{3}{5}$ (via the area-preserving shear $(u_1, u_2) \mapsto (u_1, u_1 - u_2)$), so every quadratic certificate satisfies
+  \[
+  \operatorname{Area}(\mathcal{E}_{P,c}) \le \frac{\pi}{4}\cdot\frac{3}{5} = \frac{3\pi}{20} \approx 0.471239 \quad (10.91\% \text{ of } \mathcal{S}).
+  \]
+  \item \textbf{Benchmark 2 (2-bus second-order inverter, $x^* = (\frac{9}{10}, 0)$, $|\delta|, |\omega| \le \frac{6}{5}$):}
+  $\mathcal{S}_{\mathrm{sym}}(x^*) = [\frac{3}{5}, \frac{6}{5}] \times [-\frac{6}{5}, \frac{6}{5}]$ has area $\frac{3}{5} \cdot \frac{12}{5} = \frac{36}{25} = 1.44$, so every quadratic certificate satisfies
+  \[
+  \operatorname{Area}(\mathcal{E}_{P,c}) \le \frac{\pi}{4}\cdot\frac{36}{25} = \frac{9\pi}{25} \approx 1.130973 \quad (19.63\% \text{ of } \mathcal{S}).
+  \]
+\end{enumerate}
+\end{corollary}
+
+\noindent
+Theorem~\ref{thm:quad_obstruction} and the ellipsoid area ceilings of Corollary~\ref{cor:ceilings} are proved analytically above. In Lean~4, the lemmas \texttt{symmetrized\_obstruction} (in \texttt{ProjectiveCertificate.lean}) and \texttt{symmetrized\_obstruction\_2nd} (in \texttt{SecondOrderCertificate.lean}) formalize the benchmark-specific linear-inequality inclusions $x, 2x^* - x \in \mathcal{S} \implies x \in \mathcal{S}_{\mathrm{sym}}(x^*)$.
+
+\section{Projective Rational Lyapunov Functions and Synthesis}\label{sec:projective}
+
+Rational Lyapunov functions $V(x) = N(x)/D(x)$ have a well-established lineage for Region of Attraction estimation, dating back to the maximal rational constructions of Vannelli and Vidyasagar~\cite{vannelli1985} and modern LMI/SOS formulations~\cite{chesi2013}. To escape the symmetry trap of Theorem~\ref{thm:quad_obstruction} while preserving exact convex-ellipsoidal geometry, we restrict the denominator to be \emph{affine} ($L(x) = 1 - w^\top \Delta x$), breaking central symmetry about $x^*$ while keeping every sublevel set strictly convex and algebraically quadratic:
+\begin{equation}\label{eq:V_proj}
+V(x) = \frac{N(x)}{L(x)} = \frac{\Delta x^\top Q \Delta x}{1 - w^\top \Delta x}, \qquad \Delta x = x - x^*, \quad Q \succ 0.
+\end{equation}
+On the open half-space $\{x : L(x) > 0\}$, the sublevel set $\Omega_c := \{x \in \mathbb{R}^d : N(x) \le c\,L(x)\}$ completes the square to an \emph{off-center ellipsoid} $(x - x_c)^\top Q (x - x_c) \le R^2$, with shifted center $x_c = x^* - \frac{c}{2} Q^{-1} w$, squared radius $R^2 = c + \frac{c^2}{4} w^\top Q^{-1} w$, and exact closed-form 2D area
+\begin{equation}\label{eq:area_formula}
+\operatorname{Area}(\Omega_c) = \frac{\pi\bigl(c + \frac{c^2}{4} w^\top Q^{-1} w\bigr)}{\sqrt{\det Q}}.
+\end{equation}
+Locally as $\Delta x \to 0$, $V(x) = \Delta x^\top Q \Delta x + O(\|\Delta x\|^3)$, and its Lie derivative shares the sign of the numerator
+\begin{equation}\label{eq:vdot_num}
+\dot{V}(x) = \frac{\Phi(x)}{L(x)^2}, \qquad \Phi(x) := L(x)\,\bigl(\nabla N(x)\cdot f(x)\bigr) + N(x)\,\bigl(w \cdot f(x)\bigr).
+\end{equation}
+
+\paragraph{Why Projective Rational Functions Instead of Degree-4 SOS Polynomials?}
+Higher-degree SOS polynomials (e.g., quartic $V_4(x)$) can also break central symmetry~\cite{parrilo2000,topcu2008}, but their sublevel sets $\{V_4(x) \le c\}$ are generally non-convex quartic varieties. Certifying polytope inclusion $\{V_4(x) \le c\} \subseteq \mathcal{S}$ then requires Positivstellensatz relaxations of increasing multiplier degree. By contrast, a projective rational function~\eqref{eq:V_proj} decouples \emph{level-set geometry} from \emph{symmetry about $x^*$}: $\Omega_c$ remains a single convex ellipsoid in any dimension $d$, so inclusion in each linear half-space $h_k(x) = \gamma_k \mp a_k^\top x \ge 0$ of $\mathcal{S}$ is \emph{exact} (lossless) via a single quadratic S-lemma~\cite{polik2007} per face:
+\begin{equation}\label{eq:slemma_general}
+\Omega_c \subseteq \{x : h_k(x) \ge 0\} \iff \exists\,\lambda_k > 0 \text{ such that } h_k(x) - \lambda_k\bigl(c\,L(x) - N(x)\bigr) \ge 0 \;\;\forall\, x \in \mathbb{R}^d.
+\end{equation}
+
+\subsection{Systematic Synthesis Methodology}\label{sec:synthesis}
+
+Given a nonlinear system $\dot{x} = f(x)$ with asymptotically stable equilibrium $x^*$ (Jacobian $J = Df(x^*)$ Hurwitz) and safe polytope $\mathcal{S} = \{x : h_k(x) \ge 0,\; k = 1,\dots,2m\}$, we synthesize exact rational certificates $(Q, w, c)$ in four systematic stages:
+\begin{enumerate}
+  \item \textbf{Existence and Warm-Start:} Any solution $Q \succ 0$ of the Lyapunov equation $Q J + J^\top Q \prec 0$ paired with $w = 0$ and sufficiently small $c > 0$ is a valid projective certificate. Increasing $w$ along the outward normal of the active saturation faces shifts $x_c = x^* - \frac{c}{2}Q^{-1}w$ into the open interior of $\mathcal{S}$ while preserving local stability (since $\Phi(x) = \Delta x^\top (Q J + J^\top Q)\Delta x + O(\|\Delta x\|^3)$ is independent of $w$ at second order).
+  \item \textbf{Nonlinear Volume Maximization:} We maximize $\operatorname{Vol}(\Omega_c)$ over $(Q \succ 0, w \in \mathbb{R}^d, c > 0)$ via global evolutionary search (differential evolution) followed by local Nelder--Mead refinement, penalizing: (a) any violation of the exact closed-form ellipsoid-in-half-space support condition $\max_{x \in \Omega_c} (a_k^\top x) \le \gamma_k - \epsilon_{\mathrm{face}}$ and denominator positivity $\min_{x \in \Omega_c} L(x) \ge \epsilon_L > 0$; (b) insufficient local spectral margin $\lambda_{\max}(QJ + J^\top Q) \le -\epsilon_{\mathrm{loc}}$; and (c) any positive sample of $\Phi(x) \ge -\epsilon_\Phi$ on a dense collocation grid covering $\Omega_c \setminus B(x^*, r_0)$.
+  \item \textbf{Low-Denominator Rational Rounding:} The numerical optimum $(Q_{\mathrm{num}}, w_{\mathrm{num}}, c_{\mathrm{num}})$ is rounded to small-denominator rationals (typically multiples of $1/20$ or $1/50$) and slightly backed off in $c$ to maintain strict face clearance ($\ge 0.009$) and strict decay margin.
+  \item \textbf{Exact Rational Witness Extraction:} For each face $h_k(x) \ge 0$ (and $L(x) \ge \epsilon_L$), the optimal S-lemma multiplier $\lambda_k^* = \frac{1}{2R}\sqrt{a_k^\top Q^{-1} a_k}$ is rounded to a low-denominator rational $\lambda_k \in \mathbb{Q}_{>0}$, and $h_k(x) - \lambda_k(c\,L(x) - N(x))$ is factored into an exact sum of rational squares plus a strictly positive rational constant via exact rational Cholesky / completing-the-square arithmetic (verified in Lean~4 by \texttt{ring} and \texttt{positivity}).
+\end{enumerate}
+
+\section{Two-Zone Kernel-Verified Lean 4 Certification Architecture}\label{sec:lean}
+
+Verifying \emph{strict} Lie-derivative negativity $\Phi(x) < 0$ on $\Omega_c \setminus \{x^*\}$ confronts a fundamental computational-proof obstacle: because $\Phi(x^*) = 0$ and $\nabla \Phi(x^*) = 0$, no finite box cover can certify $\Phi(x) < 0$ on a box containing $x^*$ by interval arithmetic alone. We resolve this completely with a reusable two-zone architecture formalized in Lean~4 / Mathlib4 (\texttt{v4.16.0}):
+\begin{itemize}
+  \item \textbf{Zone 1 (Analytic Taylor--Lagrange Strict Decay on $B(x^*, r_0) \setminus \{x^*\}$):} Linearizing $f(x) = J\,\Delta x + R(\Delta x)$ around $x^*$ and bounding $\cos$ at $x^*$ via alternating Taylor polynomials proved from first principles in \texttt{SinBounds.lean} ($1 - \frac{x^2}{2} + \frac{x^4}{24} - \frac{x^6}{720} \le \cos x \le 1 - \frac{x^2}{2} + \frac{x^4}{24}$), we complete the square on $\nabla N \cdot (J\Delta x) \le -\alpha \|\Delta x\|_2^2$. Combining this with the verified second-order Taylor--Lagrange remainder $|\sin(a+h) - \sin a - h\cos a| \le \frac{h^2}{2}$ dominates all cubic and higher-order terms on $\|\Delta x\|_2 \le r_0$, proving $\Phi(x) \le -\beta \|\Delta x\|_2^2 < 0$ for all $0 < \|\Delta x\|_2 \le r_0$.
+  \item \textbf{Zone 2 (Kernel-Verified Fixed-Point Integer Branch-and-Bound Tree):} On $\Omega_c \setminus B(x^*, r_0)$, we implement outward-rounded fixed-point integer interval arithmetic (\texttt{FPInterval}) at scale $S = 10^6$ in \texttt{SinBounds.lean}, where an integer pair $[a, b]$ represents $[a/S, b/S] \subset \mathbb{R}$. Every operation (\texttt{fpAdd}, \texttt{fpSub}, \texttt{fpMul}, \texttt{fpSq}, \texttt{fpSin}) carries a machine-checked soundness theorem with respect to exact real arithmetic, with \texttt{fpSin} using the verified degree-7/degree-9 alternating Taylor polynomials on $[-1.2, 1.2]$:
+  \begin{equation}
+  x - \frac{x^3}{6} + \frac{x^5}{120} - \frac{x^7}{5040} \;\le\; \sin x \;\le\; x - \frac{x^3}{6} + \frac{x^5}{120} - \frac{x^7}{5040} + \frac{x^9}{362880} \qquad (x \ge 0).
+  \end{equation}
+  An adaptive branch-and-bound script generates a binary partition tree covering the bounding box of $\mathcal{S}$. At each leaf box $I_1 \times I_2$, the executable checker verifies that either (1) $I_1 \times I_2 \subseteq B(x^*, r_0)$ (Zone 1), (2) $\min(N - c\,L) > 0$ (outside $\Omega_c$), (3) the box lies outside $\mathcal{S}$, or (4) $\max_{I_1 \times I_2} \Phi < 0$. To prevent memory blow-up during pure kernel reduction on larger trees, we partition the tree into balanced sub-trees ($\le 160$ leaves each), verify each chunk via \texttt{by decide}, and reassemble the full tree by structural lemmas---achieving complete, kernel-verified proofs with strictly standard axioms. For lossy resistive networks containing $G\cos\delta$ transfer conductances (Benchmark~3), \texttt{CosBounds.lean} extends this library with a fully verified cosine Taylor--Lagrange remainder ($|\cos(a+h) - \cos a + h\sin a| \le \frac{h^2}{2}$) and verified degree-6/degree-8 fixed-point cosine intervals (\texttt{fpCos}).
+\end{itemize}
+
+\subsection{Formal Trajectory Forward Invariance and Asymptotic Convergence in Lean~4}\label{sec:traj_lean}
+
+Closing the dynamical trust gap between pointwise Lie-derivative inequalities and actual ODE trajectories, \texttt{TrajectoryStability.lean} proves two general theorems inside Lean~4 / Mathlib4 for any smooth projective certificate $V = N/L$ satisfying $V(x^*) = 0$, $V > 0$, $\dot{V} < 0$ on $\Omega_c \setminus \{x^*\}$, and $\Omega_c \subseteq \mathcal{S}$:
+\begin{enumerate}
+  \item \textbf{Forward Invariance (\texttt{forward\_invariant\_of\_strict\_decay}):} Using the chain rule (\texttt{HasDerivAt}) and Mathlib's Mean Value Theorem on $t \mapsto V(\varphi(t))$, any continuous ODE solution $\varphi : \mathbb{R} \to \mathbb{R}^2$ with $\varphi(0) \in \Omega_c$ cannot cross $\partial\Omega_c = \{V = c\}$ at any first exit time $t_0 > 0$ (where $V(\varphi(t_0)) = c$ and $\frac{d}{dt}V(\varphi(t_0)) < 0$ yields a contradiction); hence $\varphi(t) \in \Omega_c \subseteq \mathcal{S}$ for all $t \ge 0$.
+  \item \textbf{Asymptotic Convergence (\texttt{asymptotic\_convergence\_of\_strict\_decay}):} Because $\Omega_c$ is compact, for any $\varepsilon > 0$ the continuous negative function $\dot{V}$ attains a strictly negative upper bound $-\eta < 0$ on the compact annulus $\Omega_c \setminus B(x^*, \varepsilon)$. If $\varphi(t)$ remained outside $B(x^*, \varepsilon)$ on a large time interval, $V(\varphi(t))$ would drop below $0$, contradicting $V \ge 0$; combining this with monotonicity of $V(\varphi(t))$ proves \texttt{Tendsto $\varphi$ atTop (nhds $x^*$)}.
+\end{enumerate}
+These general metric-space theorems (\texttt{forward\_invariant\_metric} and \texttt{asymptotic\_convergence\_metric}) are instantiated directly across all seven benchmarks as well as the coupled $P$--$Q$--$V$--$f$ and simultaneous $N-1$ contingency modules; Table~\ref{tab:master_summary} lists the complete theorem inventory and axiom audit.
+
+\section{Benchmark 1: 3-Bus First-Order Droop Ring}\label{sec:results}
+
+Applying the synthesis pipeline of Section~\ref{sec:synthesis} to the 3-bus cyclic ring~\eqref{eq:f1}--\eqref{eq:f2} yields exact rational parameters
+\begin{equation}\label{eq:params1}
+Q = \begin{pmatrix} \frac{3}{4} & -\frac{7}{20} \\[4pt] -\frac{7}{20} & \frac{3}{2} \end{pmatrix}, \qquad
+w = \begin{pmatrix} 3 \\[4pt] -\frac{1}{10} \end{pmatrix}, \qquad
+c = \frac{19}{50} = 0.38.
+\end{equation}
+Here $\det Q = \frac{401}{400}$, $u_c \approx (0.05377, 0.01521)$, $R^2 \approx 0.858843$, and~\eqref{eq:area_formula} gives $\operatorname{Area}(\Omega_c) \approx 2.694767$ ($62.38\%$ of $\mathcal{S}$). On the entire hexagon $\mathcal{S}$, the denominator satisfies $L(u) = \frac{92}{25} - 3u_1 + \frac{1}{10}u_2 \ge \frac{2}{25} = 0.08$. All six boundary faces of $\mathcal{S}$ are certified by exact rational S-lemma SOS witnesses (Appendix~\ref{app:sos1}), with tightest edge slack $0.009107\text{ rad}$ on $u_1 - u_2 \le \frac{6}{5}$. In Zone~1 ($r_0 = \frac{1}{100}$), the linearized quadratic form satisfies $\nabla N \cdot (J\Delta u) \le -\frac{5}{2}\|\Delta u\|_2^2$, yielding strict decay $\Phi(u) \le -\frac{6}{25}\|\Delta u\|_2^2 < 0$; Zone~2 is certified by a 342-leaf tree (\texttt{CertTree.lean}).
+
+\paragraph{Honest Context: $\ell_\infty$ Polytopic Invariance on First-Order Uniform Droop.}
+High-resolution 4th-order Runge--Kutta simulation ($\Delta t = 0.02$, $T = 12.0$, $401 \times 401$ grid yielding $120{,}429$ points in $\mathcal{S}$) indicates that every sampled initial state in $\mathcal{S}$ remains inside $\mathcal{S}$ and converges to $u^*$ (true safe RoA $= 100\%$ of $\mathcal{S}$, area $4.32$). Indeed, on this uniform, lossless first-order model, inspecting the vector field on all six boundary faces of $\mathcal{S}$ shows that $f(u)$ points strictly inward everywhere on $\partial\mathcal{S}$---meaning the phase-cohesive polytope $\mathcal{S}$ itself is positively invariant via Nagumo's theorem / $\ell_\infty$-contraction~\cite{dorfler2012,jafarpour2019}, and pairing that boundary check with $V_{\mathrm{Breg}}$ already certifies $100\%$ of $\mathcal{S}$ analytically. Benchmark~1 therefore serves specifically as a clean geometric laboratory isolating the \emph{sublevel-set symmetry obstruction} (Theorem~\ref{thm:quad_obstruction}), before we turn in Section~\ref{sec:second_order} to second-order dynamics where $\ell_\infty$ invariance genuinely fails.
+
+\begin{table}[!htbp]
+\centering
+\caption{Benchmark 1 (3-bus first-order ring, $\operatorname{Area}(\mathcal{S}) = 4.32$): Certified RoA comparison across methods.}
+\label{tab:slemma1}
+\vspace{0.3em}
+\small
+\begin{tabularx}{\textwidth}{l r r r >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Method / Bound} & \textbf{Area} & \textbf{\% of $\mathcal{S}$} & \textbf{vs.\ Quad} & \textbf{Verification / Status} \\
+\midrule
+Bregman--Cosine Sublevel ($V_{\mathrm{Breg}}$) & $0.2012$ & $4.66\%$ & $-57.31\%$ & Analytical sublevel baseline \\
+Single-Quadratic Ceiling ($\mathcal{S}_{\mathrm{sym}}$) & $\frac{3\pi}{20} \approx 0.4712$ & $10.91\%$ & $0.00\%$ & Paper Thm~\ref{thm:quad_obstruction}/Cor~\ref{cor:ceilings} \mbox{(box bounds in Lean: {\footnotesize\texttt{symmetrized\_obstruction}})} \\
+Degree-4 SOS (V--s SDP, CVXPY/CLARABEL) & $0.3307$ & $7.66\%$ & $-29.82\%$ & Standard alternating SOS SDP baseline \\
+Degree-4 SOS (Globally Opt., 15 params) & $1.8544$ & $42.93\%$ & $+293.55\%$ & Multi-seed DE over PD Gram matrices (nonlinear grid) \\
+\textbf{Projective ($V_{\mathrm{proj}}$, 6 params)} & $\mathbf{2.6948}$ & $\mathbf{62.38\%}$ & $\mathbf{+471.85\%}$ & \textbf{Lean~4 RoA proved} ({\footnotesize\texttt{benchmark1\_roa\_theorem}}; $+45.3\%$ vs.\ deg-4 SOS) \\
+\midrule
+True Safe RoA (RK4 / $\ell_\infty$-invariance) & $4.3200$ & $100.00\%$ & $+816.73\%$ & $\mathcal{S}$ itself is positively invariant on 1st-order model \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.84\textwidth]{lyapunov_envelope_comparison.png}
+\caption{Benchmark 1 phase space $(u_1, u_2) = (\theta_0 - \theta_2, \theta_1 - \theta_2)$ at $u^* = (0.9, 0.2)$. Every symmetric quadratic certificate is trapped inside the dashed tan parallelogram $\mathcal{S}_{\mathrm{sym}}(u^*)$ (max inscribed ellipse in dash-dot red, area $\frac{3\pi}{20} \approx 0.4712$, $10.9\%$ of $\mathcal{S}$), while the classical Bregman--cosine sublevel set (dotted green) certifies only $4.7\%$. The projective rational envelope $\Omega_c$ (solid blue) expands into the open interior of $\mathcal{S}$, certifying $62.38\%$ ($5.72\times$ the universal quadratic ceiling).}
+\label{fig:comparison}
+\end{figure}
+
+\section{Benchmark 2: Second-Order Virtual-Inertia Droop Inverter (Where \texorpdfstring{$\ell_\infty$}{l-infinity} Invariance Fails)}\label{sec:second_order}
+
+In realistic grid-forming droop inverters, active power measurements pass through a first-order low-pass filter (equivalently, virtual synchronous inertia $M > 0$~\cite{simpson2013,poolla2024}), yielding second-order swing dynamics. For a 2-bus inverter-to-infinite-bus system with phase angle difference $\delta$ and frequency deviation $\omega = \dot{\delta}$,
+\begin{equation}\label{eq:second_order}
+\dot{\delta} = \omega, \qquad M\dot{\omega} = P^* - B\sin\delta - D\omega,
+\end{equation}
+subject to hard angle and frequency safety limits $\mathcal{S} = \{(\delta, \omega) \in \mathbb{R}^2 : |\delta| \le \gamma_{\max},\; |\omega| \le \omega_{\max}\}$.
+
+\paragraph{Failure of Nagumo $\ell_\infty$ Polytopic Invariance.}
+Crucially, unlike Benchmark~1, the safe box $\mathcal{S}$ is \textbf{never positively invariant} for~\eqref{eq:second_order}: along the right face $\delta = \gamma_{\max}$ with $\omega > 0$, the vector field satisfies $\dot{\delta} = \omega > 0$, pointing strictly \emph{outward} from $\mathcal{S}$ (and symmetrically along $\delta = -\gamma_{\max}, \omega < 0$). Consequently, Nagumo $\ell_\infty$-invariance fails completely, and certifying a large safe RoA inside $\mathcal{S}$ requires moving beyond both $\ell_\infty$ box invariance and a single symmetric quadratic sublevel set.
+
+\paragraph{Benchmark 2 Instance and Exact Rational Projective Certificate.}
+We set $M = 1$, $D = \frac{3}{2}$, $B = 1$, heavily loaded equilibrium $x^* = (\delta^*, \omega^*) = (\frac{9}{10}, 0)$ ($P^* = \sin\frac{9}{10}$), and safe box $\mathcal{S} = [-\frac{6}{5}, \frac{6}{5}]^2$ ($\operatorname{Area}(\mathcal{S}) = 5.76$). At $x^*$, the linearized natural frequency is $\omega_n = \sqrt{\cos(0.9)} \approx 0.788$, so critical damping is $D_{\mathrm{crit}} = 2\omega_n \approx 1.577$ and $D = \frac{3}{2}$ corresponds to a near-critically damped regime ($\zeta \approx 0.95$); more underdamped virtual-inertia regimes ($\zeta \in [0.2, 0.5]$) enlarge the Nagumo-failure wedges and increase trajectory spiralling. High-resolution $401 \times 401$ RK4 simulation ($160{,}801$ initial states, $\Delta t = 0.025, T = 15.0$) indicates that $8.75\%$ of $\mathcal{S}$ exits the safe box (primarily in the upper-right Nagumo-failure wedge and lower-left corner), leaving a curved true safe RoA of area $5.2560$ ($91.25\%$ of $\mathcal{S}$).
+
+By Corollary~\ref{cor:ceilings}, every symmetric quadratic certificate is trapped inside $\mathcal{S}_{\mathrm{sym}}(x^*) = [\frac{3}{5}, \frac{6}{5}] \times [-\frac{6}{5}, \frac{6}{5}]$ (area $1.44$) and capped at $\frac{9\pi}{25} \approx 1.1310$ ($19.63\%$ of $\mathcal{S}$). Notably, this geometric ceiling is itself conservative as a baseline: as Figure~\ref{fig:bench2} shows, the maximum inscribed ellipse of area $\frac{9\pi}{25}$ protrudes into the upper-right Nagumo-failure wedge, meaning no dynamically valid quadratic Lyapunov function can even attain $\frac{9\pi}{25}$. The classical mechanical-plus-potential energy function $E(\delta, \omega) = \frac{1}{2}\omega^2 + (\cos\delta^* - \cos\delta - (\delta - \delta^*)\sin\delta^*)$ hits $\delta = \frac{6}{5}$ at $c_E \approx 0.024254$, certifying an area of only $0.1951$ ($3.39\%$ of $\mathcal{S}$, $12.6\times$ smaller than $\Omega_{c_2}$). Moreover, adding a standard Chetaev / Vu--Turitsyn cross-term~\cite{vu2016} $\alpha g(\delta)\omega$ does not escape this angle-axis pinch: on the zero-frequency slice $\omega = 0$, every such function $E_{\mathrm{cross}}(\delta,\omega) = \frac{1}{2}M\omega^2 + \alpha g(\delta)\omega + U(\delta)$ reduces to $U(\delta)$, trapping any sublevel set inside $|\delta| \le \frac{6}{5}$ to $\delta \in [0.634, 1.200]$ (width $0.566\text{ rad}$), whereas $\Omega_{c_2}$ spans $\delta \in [-0.861, 1.173]$ on $\omega = 0$ (width $2.033\text{ rad}$, $3.6\times$ wider).
+
+Applying the synthesis pipeline of Section~\ref{sec:synthesis} produces the exact rational projective certificate
+\begin{equation}\label{eq:params2}
+Q_2 = \begin{pmatrix} 1 & \frac{7}{20} \\[4pt] \frac{7}{20} & \frac{19}{10} \end{pmatrix}, \qquad
+w_2 = \begin{pmatrix} \frac{31}{10} \\[4pt] \frac{1}{2} \end{pmatrix}, \qquad
+c_2 = \frac{12}{25} = 0.48,
+\end{equation}
+with $\det Q_2 = \frac{711}{400}$, shifted center $x_c \approx (0.12835, 0.07899)$, $R^2 \approx 1.04463$, and exact certified area
+\begin{equation}
+\operatorname{Area}(\Omega_{c_2}) \approx 2.461534 \quad (42.73\% \text{ of } \mathcal{S}, \;\mathbf{+117.65\% \text{ / } 2.18\times} \text{ over the quadratic ceiling}).
+\end{equation}
+All four box faces and the denominator positivity margin $L_2(\delta, \omega) \ge \frac{1}{10}$ on $\Omega_{c_2}$ are proved by five exact rational S-lemma SOS identities (Appendix~\ref{app:sos2}, tightest face slack $0.014944\text{ rad}$ on $\delta \le \frac{6}{5}$, minimum denominator $L_{2,\min} = 0.152611$). In Zone~1 ($r_0 = \frac{1}{50}$), completing the square on the linearization gives $\nabla N_2 \cdot (J_2 \Delta x) \le -\frac{3}{10}\|\Delta x\|_2^2$, yielding strict decay $\Phi_2(\delta, \omega) \le -\frac{159}{2000}\|\Delta x\|_2^2 < 0$. In Zone~2, a 3,675-leaf binary tree partitioned into 46 chunks ($\le 154$ leaves per chunk, \texttt{CertTree2ndOrder.lean}) is verified inside the Lean~4 kernel via \texttt{by decide}. Table~\ref{tab:bench2} and Figure~\ref{fig:bench2} summarize the results.
+
+\begin{table}[!htbp]
+\centering
+\caption{Benchmark 2 (2-bus second-order virtual-inertia droop, $M=1, D=\frac{3}{2}$, $\operatorname{Area}(\mathcal{S}) = 5.76$, Nagumo $\ell_\infty$ invariance FAILS).}
+\label{tab:bench2}
+\vspace{0.3em}
+\small
+\begin{tabularx}{\textwidth}{l r r r >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Method / Bound} & \textbf{Area} & \textbf{\% of $\mathcal{S}$} & \textbf{vs.\ Quad} & \textbf{Verification / Status} \\
+\midrule
+Classical Energy ($E(\delta,\omega)$) & $0.1951$ & $3.39\%$ & $-82.75\%$ & Analytical sublevel baseline \\
+Single-Quadratic Ceiling ($\mathcal{S}_{\mathrm{sym}}$) & $\frac{9\pi}{25} \approx 1.1310$ & $19.63\%$ & $0.00\%$ & Paper Thm~\ref{thm:quad_obstruction}/Cor~\ref{cor:ceilings} \mbox{(box bounds in Lean: {\footnotesize\texttt{symmetrized\_obstruction\_2nd}})} \\
+Degree-4 SOS (V--s SDP, CVXPY/CLARABEL) & $0.7473$ & $12.97\%$ & $-33.92\%$ & Standard alternating SOS SDP baseline \\
+Degree-4 SOS (Globally Opt., 15 params) & $1.5827$ & $27.48\%$ & $+39.94\%$ & Multi-seed DE over PD Gram matrices (nonlinear grid) \\
+\textbf{Projective ($V_2$, 6 params)} & $\mathbf{2.4615}$ & $\mathbf{42.73\%}$ & $\mathbf{+117.65\%}$ & \textbf{Lean~4 RoA proved} ({\footnotesize\texttt{benchmark2\_roa\_theorem}}; $+55.5\%$ vs.\ deg-4 SOS) \\
+\midrule
+True Safe RoA (RK4, $160{,}801$ pts) & $5.2560$ & $91.25\%$ & $+364.73\%$ & $8.75\%$ of $\mathcal{S}$ exits $\mathcal{S}$ (Nagumo failure) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.84\textwidth]{second_order_envelope_comparison.png}
+\caption{Benchmark 2 phase space $(\delta, \omega)$ for the second-order virtual-inertia droop inverter ($M=1, D=1.5, \zeta \approx 0.95$) at $x^* = (0.9, 0)$. Red boundary arrows along $\delta = 1.2, \omega > 0$ illustrate Nagumo $\ell_\infty$-invariance failure, creating coral-shaded unsafe wedges ($8.75\%$ of $\mathcal{S}$). Every quadratic certificate is trapped in the dashed tan rectangle $\mathcal{S}_{\mathrm{sym}}(x^*)$ (max inscribed ellipse in dash-dot red, $19.6\%$ of $\mathcal{S}$), and classical mechanical--potential energy (dotted green) certifies only $3.4\%$. The Lean-4-verified projective rational envelope $\Omega_{c_2}$ (solid blue) certifies $42.73\%$ of $\mathcal{S}$ ($2.18\times$ the universal quadratic ceiling).}
+\label{fig:bench2}
+\end{figure}
+
+\section{Benchmark 3: 3-Bus Lossy Heterogeneous Distribution Microgrid Ring (Where Both Energy and \texorpdfstring{$\ell_\infty$}{l-infinity} Invariance Fail)}\label{sec:lossy}
+
+Medium- and low-voltage distribution microgrids exhibit non-negligible line resistance-to-reactance ratios ($R/X > 0$) and heterogeneous inverter droop gains $D_i$~\cite{simpson2013,dorfler2013}. Including transfer conductance $G_{ij} > 0$, the active power flow along line $(i,j)$ becomes
+\begin{equation}\label{eq:lossy_flow}
+P_{ij}(\theta_i - \theta_j) = B_{ij}\sin(\theta_i - \theta_j) + G_{ij}\bigl(1 - \cos(\theta_i - \theta_j)\bigr),
+\end{equation}
+so $P_{ij}(\delta) + P_{ji}(-\delta) = 2G_{ij}(1 - \cos\delta) > 0$ represents real resistive power loss. Consequently, \textbf{no classical Bregman--cosine energy function exists} (the vector field is fundamentally non-gradient due to asymmetric transfer conductances~\cite{chiang1987}).
+
+\paragraph{Benchmark 3 Instance and Simultaneous Failure of Energy and Nagumo $\ell_\infty$ Invariance.}
+We study a 3-bus lossy heterogeneous ring with $B = 1$, $G = \frac{2}{5}$ ($R/X = 0.4$, phase shift $\alpha = \arctan(0.4) \approx 21.8^\circ$), heterogeneous droop coefficients $D = (1, \frac{1}{2}, 2)$, safe hexagon $\mathcal{S} = \{|u_1|, |u_2|, |u_1 - u_2| \le \frac{6}{5}\}$ ($\operatorname{Area}(\mathcal{S}) = 4.32$), and stressed equilibrium $u^* = (\frac{9}{10}, \frac{1}{5})$. In reduced coordinates $u_1 = \theta_0 - \theta_2$, $u_2 = \theta_1 - \theta_2$, $u_{12} = u_1 - u_2$:
+\begin{align}
+\dot{u}_1 &= C_1 - \Bigl(3\sin u_1 + \tfrac{2}{5}\cos u_1 + \sin u_2 - \tfrac{2}{5}\cos u_2 + 2\sin u_{12} + \tfrac{4}{5}\cos u_{12}\Bigr), \label{eq:lossy_f1}\\
+\dot{u}_2 &= C_2 - \Bigl(\sin u_1 - \tfrac{2}{5}\cos u_1 + \tfrac{3}{2}\sin u_2 - \tfrac{1}{5}\cos u_2 - \tfrac{1}{2}\sin u_{12} + \tfrac{1}{5}\cos u_{12}\Bigr), \label{eq:lossy_f2}
+\end{align}
+where $C_1, C_2$ are fixed so $f(u^*) = 0$. Crucially, unlike Benchmark~1, evaluating the outward normal flow on $\partial\mathcal{S}$ shows that \textbf{Nagumo $\ell_\infty$ polytopic invariance fails}: along the lower-right face $u_1 - u_2 = \frac{6}{5}$ near $(0, -1.2)$, the outward normal component $\dot{u} \cdot n$ reaches $+0.0970 > 0$, pushing trajectories strictly out of $\mathcal{S}$ (Figure~\ref{fig:bench3}).
+
+\paragraph{Exact Rational Projective Certificate vs.\ Degree-4 SOS.}
+By Corollary~\ref{cor:ceilings}, every symmetric quadratic certificate is again capped at $\frac{3\pi}{20} \approx 0.4712$ ($10.91\%$ of $\mathcal{S}$). Globally optimizing over all 15-parameter positive-definite degree-4 SOS Gram matrices $V_4(z) = m_2(z)^\top (LL^\top) m_2(z)$ (with strict nonlinear trigonometric grid verification) achieves a best certified area of $1.9045$ ($44.09\%$ of $\mathcal{S}$); as Figure~\ref{fig:bench3} illustrates, the quartic sublevel set pinches inward into a non-convex kidney shape near the boundary. By contrast, our 6-parameter projective rational certificate
+\begin{equation}\label{eq:params3}
+Q_3 = \begin{pmatrix} 1 & -\frac{1}{2} \\[4pt] -\frac{1}{2} & \frac{6}{5} \end{pmatrix}, \qquad
+w_3 = \begin{pmatrix} \frac{7}{2} \\[4pt] -\frac{9}{10} \end{pmatrix}, \qquad
+c_3 = \frac{43}{100} = 0.43,
+\end{equation}
+achieves $\det Q_3 = \frac{19}{20}$, minimum denominator $L_{3,\min} \approx 0.1378$ (proved $\ge \frac{1}{10}$ via S-lemma SOS), tightest face slack $0.007245\text{ rad}$, and exact certified area
+\begin{equation}
+\operatorname{Area}(\Omega_{c_3}) \approx 3.3245 \quad (76.95\% \text{ of } \mathcal{S}, \;\mathbf{7.05\times \text{ quadratic ceiling, } 1.75\times \text{ / } +74.6\% \text{ vs.\ deg-4 SOS}}).
+\end{equation}
+In \texttt{LossyRingCertificate.lean}, all 7 S-lemma SOS identities, \texttt{omega3\_iff\_sublevel}, \texttt{HasDerivAt} quotient-rule derivatives, Zone~1 Taylor--Lagrange decay ($r_0 = \frac{1}{100}$), and Zone~2 831-leaf sine/cosine interval trees (\texttt{CertTreeLossy.lean}, 4 quadrants) are kernel-verified without unproved assumptions, and \texttt{TrajectoryStability.lean} proves \texttt{benchmark3\_roa\_theorem}.
+
+\begin{table}[!htbp]
+\centering
+\caption{Benchmark 3 (3-bus lossy heterogeneous ring, $B=1, G=\frac{2}{5}, R/X=0.4, D=(1,\frac{1}{2},2)$, $\operatorname{Area}(\mathcal{S}) = 4.32$; classical energy does not exist and Nagumo $\ell_\infty$ invariance FAILS).}
+\label{tab:bench3}
+\vspace{0.3em}
+\small
+\begin{tabularx}{\textwidth}{l r r r >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Method / Bound} & \textbf{Area} & \textbf{\% of $\mathcal{S}$} & \textbf{vs.\ Quad} & \textbf{Verification / Status} \\
+\midrule
+Classical Bregman--Cosine Energy & --- & --- & --- & Does not exist ($G = \frac{2}{5} > 0$, non-gradient) \\
+Nagumo $\ell_\infty$ Polytopic Invariance & --- & --- & --- & Fails (outward flow $+0.0970 > 0$ on $\partial\mathcal{S}$) \\
+Single-Quadratic Ceiling ($\mathcal{S}_{\mathrm{sym}}$) & $\frac{3\pi}{20} \approx 0.4712$ & $10.91\%$ & $0.00\%$ & Paper Thm~\ref{thm:quad_obstruction}/Cor~\ref{cor:ceilings} \\
+Degree-4 SOS (Globally Opt., 15 params) & $1.9045$ & $44.09\%$ & $+304.15\%$ & Multi-seed DE over PD Gram matrices (nonlinear grid) \\
+\textbf{Projective ($V_3$, 6 params)} & $\mathbf{3.3245}$ & $\mathbf{76.95\%}$ & $\mathbf{+605.48\%}$ & \textbf{Lean~4 RoA proved} ({\footnotesize\texttt{benchmark3\_roa\_theorem}}; $+74.6\%$ vs.\ deg-4 SOS) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.78\textwidth]{lossy_ring_envelope_comparison.png}
+\caption{Benchmark 3 phase space $(u_1, u_2)$ for the 3-bus lossy heterogeneous distribution ring ($R/X = 0.4$, $D = (1, \frac{1}{2}, 2)$) at $u^* = (0.9, 0.2)$. Red boundary markers near $(0, -1.2)$ show where Nagumo $\ell_\infty$ invariance fails ($\dot{u} \cdot n > 0$). Classical energy does not exist, every symmetric quadratic is capped at $10.91\%$, and globally optimized 15-parameter degree-4 SOS (dashed blue) pinches into a non-convex region covering $44.09\%$. The Lean-4-verified 6-parameter projective rational envelope $\Omega_{c_3}$ (solid green) certifies $76.95\%$ of $\mathcal{S}$ ($7.05\times$ quadratic ceiling, $1.75\times$ degree-4 SOS).}
+\label{fig:bench3}
+\end{figure}
+
+\paragraph{Why 6-Parameter Projective Rational Functions Beat 15-Parameter Degree-4 SOS.}
+Across all three benchmarks, projective rational functions $V = N/L$ (6 parameters in 2D) outperform even globally optimized 15-parameter degree-4 SOS polynomials by $+45.3\%$ (Benchmark~1), $+55.5\%$ (Benchmark~2), and $+74.6\%$ (Benchmark~3). Because a degree-4 polynomial grows as $O(\|\Delta x\|^4)$ in every direction, pushing a sublevel set asymmetrically away from $x^*$ requires strong cubic terms that distort the level set into non-convex pinched lobes (Figure~\ref{fig:bench3}) and create spurious sign-changes in $\dot{V}$. By contrast, the affine denominator $1 - w^\top \Delta x$ applies a smooth projective dilation that keeps every sublevel set a single convex ellipsoid while tilting the gradient directly away from the saturated boundary faces.
+
+
+\clearpage
+\section{Benchmark 4: 4D Lossy 5-Bus Heterogeneous Ring via Pure Algebraic Degree-6 SOS (Zero Interval Trees)}\label{sec:fivebus}
+
+To close the exponential dimensional-scaling bottleneck of Zone~2 interval branch-and-bound in $d > 2$, we replace spatial subdivision entirely with a \emph{pure algebraic Degree-6 SOS Positivstellensatz} verification pipeline in Lean~4, demonstrated on a 4-dimensional lossy 5-bus heterogeneous distribution microgrid ring.
+
+\paragraph{4D Lossy 5-Bus Model and Failure of Classical Methods.}
+Consider a 5-bus cyclic ring ($\mathcal{V} = \{0,1,2,3,4\}$, reference bus $4$) with uniform susceptance $B = 1$, resistive conductance $G = \frac{2}{5}$ ($R/X = 0.4$), heterogeneous droop gains $D = (1, 1, 1, 1, 2)$, edge-angle limit $\gamma_{\max} = \frac{6}{5}$, and reduced state $u = (u_1, u_2, u_3, u_4) = (\theta_0 - \theta_4, \theta_1 - \theta_4, \theta_2 - \theta_4, \theta_3 - \theta_4) \in \mathbb{R}^4$. The five ring edge angles are
+\[
+e_0 = u_1, \quad e_1 = u_1 - u_2, \quad e_2 = u_2 - u_3, \quad e_3 = u_3 - u_4, \quad e_4 = u_4,
+\]
+defining the 4D safe polytope $\mathcal{S} = \{u \in \mathbb{R}^4 : |e_k| \le \frac{6}{5},\; k = 0,\dots,4\}$ with exact 4D volume $\operatorname{Vol}_4(\mathcal{S}) = \frac{115}{192}(2.4)^4 = 19.8720$. We choose the heavily loaded equilibrium
+\[
+u^* = \Bigl(\tfrac{9}{10},\; \tfrac{2}{5},\; \tfrac{1}{10},\; -\tfrac{1}{5}\Bigr), \qquad d^* = \Bigl(\tfrac{9}{10},\; \tfrac{1}{2},\; \tfrac{3}{10},\; \tfrac{3}{10},\; -\tfrac{1}{5}\Bigr),
+\]
+which sits only $0.3\text{ rad}$ from the saturated face $u_1 = \frac{6}{5}$. As in Benchmark~3, \textbf{no classical Bregman--cosine energy function exists} ($G = \frac{2}{5} > 0$, non-gradient dynamics), and \textbf{Nagumo $\ell_\infty$ polytopic invariance fails} (outward normal flow on $\partial\mathcal{S}$ reaches $+0.6369 > 0$).
+
+By Theorem~\ref{thm:quad_obstruction}, every symmetric quadratic ellipsoid inscribed in $\mathcal{S}$ is trapped inside $\mathcal{S}_{\mathrm{sym}}(u^*) = \{|z_0| \le 0.3,\; |z_1| \le 0.7,\; |z_2| \le 0.9,\; |z_3| \le 0.9,\; |z_4| \le 1.0\}$. Dropping the fifth constraint gives a 4D parallelepiped of volume $(0.6)(1.4)(1.8)(1.8) = 2.7216$; since the maximum-volume 4D ellipsoid inscribed in a 4D parallelepiped occupies fraction $\frac{\pi^2}{32}$ of its volume, every single symmetric quadratic certificate satisfies
+\begin{equation}
+\operatorname{Vol}_4(\mathcal{E}_{P,c}) \;\le\; \frac{\pi^2}{32}\cdot 2.7216 \;\approx\; 0.8394 \qquad (4.22\% \text{ of } \mathcal{S}).
+\end{equation}
+
+\paragraph{Exact Rational 4D Projective Certificate.}
+With shifted coordinates $z = u - u^*$, our synthesis pipeline yields the sparse 4D projective rational certificate $V_4(u) = N_4(u) / L_4(u)$:
+\begin{equation}\label{eq:params4}
+N_4(z) = z_1^2 + \tfrac{1}{2}(z_1 - z_2)^2 + \tfrac{1}{5}(z_2 - z_3)^2 + \tfrac{1}{5}(z_3 - z_4)^2 + \tfrac{1}{5}z_4^2, \quad
+L_4(z) = 1 - \tfrac{9}{2}z_1 + \tfrac{1}{2}z_4, \quad
+c_4 = \tfrac{4}{25} = 0.16.
+\end{equation}
+Using the exact 4D ellipsoid volume formula $\operatorname{Vol}_4(\Omega_{c_4}) = \frac{\pi^2}{2}\frac{R^4}{\sqrt{\det Q_4}}$, we obtain
+\begin{equation}
+\operatorname{Vol}_4(\Omega_{c_4}) \;\approx\; 1.4437 \qquad \bigl(7.26\% \text{ of } \mathcal{S}, \;\mathbf{1.72\times \text{ / } +72.0\% \text{ over the 4D quadratic ceiling}}\bigr).
+\end{equation}
+All ten boundary faces of $\mathcal{S}$ and the denominator margin $L_4(u) \ge \frac{1}{5}$ ($L_{4,\min} \approx 0.2085$, tightest face slack $0.008509\text{ rad}$) are verified in \texttt{FiveBusLossySOS.lean} by 11 exact rational 4D S-lemma SOS identities, together with all four Mathlib \texttt{HasDerivAt} quotient-rule partial derivatives and \texttt{omega4\_iff\_sublevel}.
+
+\paragraph{Pure Algebraic Degree-6 SOS Positivstellensatz in Lean~4 (Zero Interval Trees).}
+Instead of branching on 4D boxes, \texttt{SOSReflect.lean} establishes a completely algebraic trigonometric-to-polynomial relaxation directly inside Lean~4:
+\begin{enumerate}
+  \item \textbf{Degree-3 Taylor--Lagrange Remainders:} For every ring edge $e_k = d_k^* + h_k$ ($h_k$ linear in $z$), we prove from first principles in \texttt{SOSReflect.lean} that
+  \[
+  \Bigl|\sin(d_k^* + h_k) - \sin d_k^* - h_k \cos d_k^* + \tfrac{h_k^2}{2}\sin d_k^* + \tfrac{h_k^3}{6}\cos d_k^*\Bigr| \le \tfrac{h_k^4}{24},
+  \]
+  and identically for $\cos(d_k^* + h_k)$.
+  \item \textbf{Young's Inequality Polynomial Envelope:} Multiplying each remainder by its quadratic Lie-derivative coefficient $g_k(z)$ yields $|g_k(z)|\,h_k^4$, which is bounded strictly above by a degree-6 polynomial via Young's inequality:
+  \[
+  |g_k(z)|\,h_k^4 \;\le\; \frac{1}{2\tau_k}\,g_k(z)^2\,h_k^2 + \frac{\tau_k}{2}\,h_k^6 \qquad (\tau_k \in \mathbb{Q}_{>0}).
+  \]
+  Summing over all 10 sine and cosine edge terms yields an exact rational degree-6 polynomial $P_{\mathrm{ub}}(z) \in \mathbb{Q}[z_1, z_2, z_3, z_4]$ satisfying $\Phi_4(u) \le P_{\mathrm{ub}}(z)$ globally on $\mathbb{R}^4$.
+  \item \textbf{Single Global Putinar Positivstellensatz Identity:} Using exact rational Gram matrices $S_{\mathrm{rat}} \in \mathbb{Q}^{14\times 14}$ (degree-2 monomials $m_2(z)$, excluding constants; $\lambda_{\min}(S_{\mathrm{rat}}) = 0.0548$) and $W_{\mathrm{rat}} \in \mathbb{Q}^{34\times 34}$ (degree-3 monomials $m_3(z)$ without constants; $\lambda_{\min}(W_{\mathrm{rat}}) = 0.0548$), we prove the single exact polynomial identity
+  \begin{equation}\label{eq:putinar4}
+  -P_{\mathrm{ub}}(z) - \tfrac{1}{1000}\|z\|_2^2 \;=\; m_3(z)^\top W_{\mathrm{rat}}\, m_3(z) \;+\; E_4(z)\cdot\bigl(m_2(z)^\top S_{\mathrm{rat}}\, m_2(z)\bigr).
+  \end{equation}
+  In \texttt{FiveBusSOSData.lean}, positive semidefiniteness of $S_{\mathrm{rat}}$ and $W_{\mathrm{rat}}$ is kernel-verified via an exact integer shifted-Cholesky + diagonal-dominance certificate ($M - L L^\top$ strictly diagonally dominant, verified row-wise by \texttt{by decide}). In \texttt{FiveBusLossySOS.lean}, the degree-6 polynomial equality~\eqref{eq:putinar4} is kernel-verified by balanced sparse 4-variable polynomial BST reflection (\texttt{PTree} of height~8, chunked across 25 \texttt{by decide} lemmas). Because $E_4(z) \ge 0$ on $\Omega_{c_4}$,~\eqref{eq:putinar4} immediately implies $\Phi_4(u) \le -\frac{1}{1000}\|z\|_2^2 < 0$ everywhere on $\Omega_{c_4} \setminus \{u^*\}$---simultaneously covering both the origin neighborhood and the entire 4D ellipsoid in \textbf{one unified algebraic proof}. Finally, \texttt{TrajectoryStability.lean} proves \texttt{benchmark4\_roa\_theorem} (4D forward invariance and asymptotic convergence).
+\end{enumerate}
+
+\begin{table}[!htbp]
+\centering
+\caption{Benchmark 4 (4D lossy 5-bus heterogeneous ring, $B=1, G=\frac{2}{5}, R/X=0.4, D=(1,1,1,1,2)$, $\operatorname{Vol}_4(\mathcal{S}) = 19.8720$; classical energy does not exist and Nagumo $\ell_\infty$ invariance FAILS).}
+\label{tab:bench4}
+\vspace{0.3em}
+\small
+\begin{tabularx}{\textwidth}{l r r r >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Method / Bound} & \textbf{4D Vol.} & \textbf{\% of $\mathcal{S}$} & \textbf{vs.\ Quad} & \textbf{Verification / Status} \\
+\midrule
+Classical Bregman--Cosine Energy & --- & --- & --- & Does not exist ($G = \frac{2}{5} > 0$, non-gradient) \\
+Nagumo $\ell_\infty$ Polytopic Invariance & --- & --- & --- & Fails (outward flow $+0.6369 > 0$ on $\partial\mathcal{S}$) \\
+4D Single-Quadratic Ceiling ($\mathcal{S}_{\mathrm{sym}}$) & $0.8394$ & $4.22\%$ & $0.00\%$ & Paper Thm~\ref{thm:quad_obstruction} upper bound ($\frac{\pi^2}{32}\cdot 2.7216$) \\
+4D Degree-4 Polynomial Baseline & $0.8215$ & $4.13\%$ & $-2.13\%$ & Ring-Laplacian $Q_4$ + cubic/quartic tilt (numerical) \\
+\textbf{Projective ($V_4$, 4D Pure SOS)} & $\mathbf{1.4437}$ & $\mathbf{7.26\%}$ & $\mathbf{+72.00\%}$ & \textbf{Lean~4 RoA proved} ({\footnotesize\texttt{benchmark4\_roa\_theorem}}; Degree-6 Putinar SOS) \\
+\textbf{Composite 4-Projective Union ($\bigcup_{m=1}^4 \Omega_m$)} & $\mathbf{1.7130}$ & $\mathbf{8.62\%}$ & $\mathbf{+104.07\%}$ & Forward-invariant union of 4 tilted projective ellipsoids \\
+True Safe 4D RoA (MC RK4, $N{=}50{,}000$) & $19.3565$ & $97.41\%$ & --- & Numerical reference ($95\%$ CI: $[97.27\%, 97.55\%]$) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Benchmark 5: 4D Kron-Reduced 3-Machine Lossy Second-Order Microgrid (IEEE 9-Bus Reduced Topology)}\label{sec:threemachine}
+
+Benchmark~4 closes the dimensional-scaling objection for first-order angle-only droop networks, but realistic transmission and virtual-inertia microgrids are governed by \emph{second-order} lossy swing dynamics. As our community-standard multi-machine target, we certify the 4-dimensional Kron-reduced 3-machine lossy network (the canonical reduced topology of the IEEE 9-bus system) with uniform damping-to-inertia ratio $D_i / M_i = 2$ ($M = (1, 1, 2)$, $D = (2, 2, 4)$, the standard condition eliminating center-of-inertia frequency coupling and permitting exact 4D relative-frame reduction), transfer susceptances $B_{ij} = 1$, and lossy transfer conductances $G_{ij} = \frac{2}{5}$ ($R/X = 0.4$). In the relative state space $x = (u_1, u_2, \omega_1, \omega_2) \in \mathbb{R}^4$ (where $u_i = \theta_i - \theta_3$ and $\omega_i = \dot{\theta}_i - \dot{\theta}_3$), the safe polytope is $\mathcal{S}_5 = \{|u_1| \le \frac{6}{5},\; |u_2| \le \frac{6}{5},\; |u_1 - u_2| \le \frac{6}{5},\; |\omega_1| \le \frac{6}{5},\; |\omega_2| \le \frac{6}{5}\}$ with exact 4D volume $\mathrm{Vol}_4(\mathcal{S}_5) = \mathbf{24.8832}$, centered around the heavily loaded equilibrium $x^* = (\frac{9}{10}, \frac{1}{5}, 0, 0)$ (edge angles $d^* = (\frac{9}{10}, \frac{7}{10}, \frac{1}{5})$, linearized eigenvalues $-1 \pm 1.2314j$ and $-1 \pm 0.7825j$). Both classical energy functions ($G > 0$) and Nagumo $\ell_\infty$ polytopic invariance fail.
+
+Using the exact rational projective certificate $V_5(x) = N_5(x) / L_5(x)$ at level $c_5 = \frac{13}{50}$:
+\begin{align*}
+N_5(x) &= z_1^2 - \tfrac{3}{5}z_1 z_2 + \tfrac{11}{10}z_2^2 + \tfrac{1}{2}z_1\omega_1 + \tfrac{1}{2}\omega_1^2 + \tfrac{2}{5}z_2\omega_2 + \tfrac{2}{5}\omega_2^2, \\
+L_5(x) &= 1 - 3 z_1 + \tfrac{3}{10}z_2 - \tfrac{1}{5}\omega_1, \qquad (z_1 = u_1 - \tfrac{9}{10},\; z_2 = u_2 - \tfrac{1}{5}),
+\end{align*}
+we synthesize a pure algebraic Degree-6 Putinar Positivstellensatz certificate ($14\times 14$ multiplier $S_5$ and $34\times 34$ Gram matrix $W_5$, zero interval trees) and verify it in Lean~4 via \texttt{ThreeMachineSOSData.lean}, \texttt{ThreeMachineLossySOS.lean} (build time \textbf{5m~8.5s}, zero warnings), and \texttt{benchmark5\_roa\_theorem} in \texttt{TrajectoryStability.lean}. The certified 4D projective envelope $\Omega_{c_5}$ satisfies $L_{5,\min} = 0.2255 \ge \frac{1}{5}$, minimum face slack $0.01753\text{ rad}$, and exact 4D volume $\mathbf{2.3336}$ ($9.38\%$ of $\mathcal{S}_5$)---\textbf{$2.19\times$ ($+118.9\%$)} larger than the 4D universal single-quadratic ceiling $1.0659$ ($4.28\%$).
+
+\section{Benchmark 6: Hybrid Current-Limited Grid-Forming Inverter Across Discontinuous Saturation}\label{sec:hybrid}
+
+At the frontier of grid-forming (GFM) inverter stability~\cite{taul2020}, severe faults drive inverter current references into hard current-limiting saturation, converting the smooth swing dynamics into a \emph{piecewise-smooth (hybrid) system} across a switching boundary $u_{\mathrm{sat}}$. We model a 2D second-order GFM inverter on $\mathcal{S}_6 = [-\frac{6}{5}, \frac{6}{5}]^2$ ($\mathrm{Area}(\mathcal{S}_6) = 5.76$) with heavily loaded equilibrium $x^* = (\frac{4}{5}, 0)$ and discontinuous current-limiting saturation at $u_{\mathrm{sat}} = 1.0\text{ rad}$:
+\begin{equation}\label{eq:hybrid_gfm}
+\dot{u} = \omega, \qquad \dot{\omega} = \begin{cases}
+-2\omega - \bigl(\sin u - \sin\tfrac{4}{5}\bigr), & u \le 1 \quad (\text{Mode 1: unsaturated}), \\
+-\tfrac{3}{2}\omega - \bigl(\sin 1 - \sin\tfrac{4}{5}\bigr), & u \ge 1 \quad (\text{Mode 2: current-limited, } D_2 = \tfrac{3}{2}).
+\end{cases}
+\end{equation}
+In Mode~2, active power output clamps at $\sin 1$ while virtual damping drops by $25\%$ from $D_1 = 2$ to $D_2 = \frac{3}{2}$. Because the vector field is discontinuous across $u = 1$, classical smooth Lyapunov proofs fail unless a \emph{common} Lyapunov function decreases strictly across \emph{both} modes and every Filippov sliding convex combination~\cite{filippov1988} $\lambda f_1 + (1-\lambda) f_2$ ($\lambda \in [0, 1]$).
+
+We construct a single smooth projective rational Lyapunov function $V_6(z, \omega) = N_6 / L_6$ ($z = u - \frac{4}{5}$) at $c_6 = \frac{33}{100}$:
+\[
+N_6(z,\omega) = \tfrac{3}{5}z^2 + \tfrac{3}{5}z\omega + \tfrac{4}{5}\omega^2, \qquad L_6(z,\omega) = 1 - \tfrac{5}{2}z - \tfrac{3}{5}\omega.
+\]
+The certified envelope $\Omega_{c_6}$ spans $u \in [-1.1080, +1.1680]\text{ rad}$---\textbf{genuinely crossing the saturation boundary $u_{\mathrm{sat}} = 1.0$ by $+0.1680\text{ rad}$}---with $L_{6,\min} = 0.1828 \ge \frac{1}{10}$ and exact area $\mathbf{3.1758}$ ($55.13\%$ of $\mathcal{S}_6$, \textbf{$2.11\times$ / $+110.6\%$} over the 2D quadratic ceiling $1.5080 = 26.18\%$). In \texttt{HybridCurrentLimitGFM.lean} (build time \textbf{49.9~s}), we prove exact rational Putinar SOS decay for Mode~1 ($u \le 1$) and Mode~2 ($u \ge 1$) independently, lift them to arbitrary Filippov convex combinations (\texttt{phiFilippov\_le\_neg\_decay}), and prove the full hybrid trajectory invariance and exponential convergence theorem (\texttt{benchmark6\_hybrid\_roa\_theorem}). Note that because $\dot{u} = \omega$ is continuous across $u_{\mathrm{sat}} = 1.0$, trajectories cross the switching surface transversely for $\omega \neq 0$ and are pushed back into Mode~1 at $(1, 0)$ (where $\dot{\omega} = -(\sin 1 - \sin 0.8) < 0$), so no sliding chattering occurs inside $\Omega_{c_6}$ (Figure~\ref{fig:bench6}).
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.66\textwidth]{bench6_hybrid_gfm.png}
+\caption{Benchmark~6 phase space $(u, \omega)$ for the hybrid current-limited GFM inverter. The single smooth projective envelope $\Omega_{c_6}$ (solid blue, area $3.1758 = 55.13\%$ of $\mathcal{S}_6$) crosses the discontinuous switching line $u_{\mathrm{sat}} = 1.0\text{ rad}$ (dash-dot red) into Mode~2 while remaining strictly invariant inside $\mathcal{S}_6$.}
+\label{fig:bench6}
+\end{figure}
+
+\section{Benchmark 7: 8D 9-Bus Lossy Radial Substation via Chordal-Sparse SOS}\label{sec:ninebus}
+
+Dense degree-6 Putinar SOS hits a combinatorial wall around $d = 6$: the monomial basis $\binom{d+3}{3}$ grows from $34$ in $d=4$ ($34\times 34$ Gram matrix, $595$ variables) to $164$ in $d=8$ ($164\times 164$ Gram matrix, $13{,}530$ variables---over $23\times$ more entries). Power distribution networks, however, are sparse graphs with small treewidth, enabling chordal-sparse SOS decomposition~\cite{waki2006}.
+
+We develop an arbitrary-dimension chordal-star SOS reflection library (\texttt{SparseSOSReflect.lean}, \texttt{Fin d -> R}) and certify an \textbf{8-dimensional 9-bus lossy radial substation} (\texttt{NineBusSparseSOS.lean}): a PCC slack bus~0 feeding four 2-bus lossy laterals ($B = 1$, $G = \frac{2}{5}$, $R/X = 0.4$, $\gamma_{\max} = \frac{6}{5}$) with Lateral~1 ($D_1 = 2, D_2 = 1, d^* = (\frac{9}{10}, \frac{2}{5})$), Laterals~2--3 ($D = 1, d^* = (\frac{3}{10}, \frac{1}{5})$), and Lateral~4 ($D = 1, d^* = (\frac{1}{5}, \frac{1}{10})$). We choose the exact rational certificate:
+\[
+N_7(e) = \sum_{i=0}^{7} q_i e_i^2, \quad q = \bigl(1, \tfrac{3}{5}, \tfrac{1}{2}, \tfrac{2}{5}, \tfrac{1}{2}, \tfrac{2}{5}, \tfrac{1}{2}, \tfrac{2}{5}\bigr), \qquad L_7(e) = 1 - 3 e_0, \qquad c_7 = \tfrac{6}{25}.
+\]
+Although the infinite slack bus ($\theta_0 \equiv \text{const}$) dynamically decouples the four radial laterals into independent 2D ODEs, the shared denominator $L_7(e) = 1 - 3 e_0$ algebraically couples $N_7(e)$ across all 8 state variables inside $\Phi_7(e)$. Via \texttt{chordal\_star\_assembly}, $\Phi_7(e)$ decomposes into \textbf{4 decoupled 2-variable Putinar SOS cliques} (max Gram size $10\times 10$, $55$ variables---a \textbf{$246\times$ reduction} relative to dense $164\times 164$).
+
+The resulting 8D envelope certifies exact volume $\mathbf{1.0932}$ ($0.0993\%$ of $\mathrm{Vol}_8(\mathcal{S}_7) = 1100.7531$, \textbf{$1.26\times$ / $+26.0\%$} over the 8D quadratic ceiling $0.8679$, with $e_0 \in [-0.9679, 0.2479]$ and $L_{7,\min} = 0.2562 \ge \frac{1}{5}$), proving full 8D RoA convergence in \textbf{2m~35.6s}---\textbf{$4\times$ faster than dense 4D} at double the state dimension (Table~\ref{tab:master_summary}).
+
+\section{Automated Verification Pipeline, Parameter Robustness, and Critical Clearing Time}\label{sec:engineering}
+
+\subsection{Automated Verification and Lean 4 Code-Generation Pipeline}
+
+To make kernel-verified projective certification accessible to external researchers testing candidate certificates (e.g., from SOS or neural Lyapunov solvers), we provide an automated verification and code-generation CLI (\texttt{scripts/projective\_verify.py}) that takes any JSON network specification and candidate $(Q, w, c)$ and executes four stages: (1) exact rational S-lemma safety and \mbox{denominator-positivity} checks over $\mathbb{Q}$; (2) fast falsification via boundary/interior sampling plus Nelder--Mead refinement, immediately returning an explicit violating state $e_{\mathrm{bad}}$ if any safety face or Lie-derivative inequality fails; (3) automatic Degree-6 Putinar SOS synthesis via CVXPY/CLARABEL with exact rational $\mathrm{LDL}^\top$ rounding; and (4) \texttt{--emit-lean <OutFile.lean>} code generation. On a 2D lossy GFM test spec (\texttt{examples/gfm\_lossy\_valid.json}), the CLI synthesizes, emits, and kernel-compiles a complete Lean~4 certificate in \textbf{7.4~s}, while immediately catching both safety-face violations (\texttt{examples/gfm\_invalid\_counterexample.json}) and Lie-derivative violations (\texttt{examples/gfm\_invalid\_lie.json}).
+
+\subsection{Affine-Parameter Polytopic Robustness (\texttt{RobustParameterCert.lean})}
+
+Because the projective Lie-derivative numerator $\Phi(e; p) = L(e)\nabla N(e)\cdot f(e; p) - N(e)\nabla L(e)\cdot f(e; p)$ is \emph{affine} in any parameter vector $p$ entering $f(e; p)$ affinely (such as load injections $P^*$, damping $D_i$, or line susceptances/conductances $B_{ij}, G_{ij}$), certifying $\Phi(e; p^{(k)}) \le -\varepsilon\|e\|_2^2$ at the $K$ extreme vertices of an uncertainty polytope $\mathcal{P} = \operatorname{co}\{p^{(1)}, \dots, p^{(K)}\}$ simultaneously certifies \emph{every} parameter $p \in \mathcal{P}$. We formalize this general theorem (\texttt{affine\_polytope\_decay}, \texttt{box2d\_convex\_decay}) in \texttt{RobustParameterCert.lean} (build time \textbf{22.1~s}) and certify a concrete continuous \textbf{$\pm 10\%$ damping $\times \pm 5\%$ susceptance box} ($D \in [1.8, 2.2]$, $B \in [0.95, 1.05]$) on the 2nd-order GFM inverter via exact rational Putinar SOS at all 4 corner vertices (\texttt{robust\_box\_2d\_all\_parameters\_nonneg}).
+
+\subsection{Engineering Payoff: Critical Clearing Time (CCT) for 3-Phase Faults}
+
+To translate RoA volume gains into a direct power-systems operational metric, \texttt{scripts/engineering\_payoff.py} computes the \emph{Critical Clearing Time (CCT)}---the maximum fault duration $t_{\mathrm{cl}}$ for which the post-fault state lies inside a certified RoA (reported at $1\text{ pu} = 100\text{ ms}$). To avoid biasing against quadratic certificates by reusing the projective matrix $Q$, Table~\ref{tab:cct} reports \emph{both} the same-$Q$ certified quadratic CCT and the \textbf{universal geometric quadratic CCT ceiling} (the time until the fault-on trajectory exits $\mathcal{S}_{\mathrm{sym}}(x^*)$, which no quadratic certificate of \emph{any} $Q$ can exceed; on Bench.~2/6 we also compute a dedicated optimized quadratic $Q_{\mathrm{quad}}$ giving $123.5\text{ ms}$). Notably, because $V$ tilts into the interior ($z < 0$) rather than toward the saturated forward face, forward-fault CCT stays below $\mathcal{S}_{\mathrm{sym}}$ ($91.6\text{ ms}$ vs.\ $159.5\text{ ms}$), whereas on reverse generation-trip disturbances projective envelopes exceed the \emph{universal quadratic ceiling} by \textbf{$2.72\times$} ($433.9\text{ ms}$ vs.\ $159.5\text{ ms}$) in 2D and \textbf{$1.55\times$} ($132.9\text{ ms}$ vs.\ $85.9\text{ ms}$) in 4D. (Note that on bolted 3-phase faults the geometric $\mathcal{S}_{\mathrm{sym}}$ ceiling exceeds the true RK4 CCT because $\mathcal{S}_{\mathrm{sym}}$ protrudes into the upper-right Nagumo-failure wedge where trajectories exit $\mathcal{S}$.)
+
+\begin{table}[h]
+\centering
+\caption{Certified vs.\ universal quadratic ceiling and true Critical Clearing Time (CCT, $1\text{ pu} = 100\text{ ms}$) on Benchmarks~2/6 (2D GFM) and~5 (4D 3-Machine Lossy IEEE 9-Bus).}
+\label{tab:cct}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabularx}{\textwidth}{@{}Xccccc@{}}
+\toprule
+\textbf{System \& Disturbance} & \textbf{Same-$Q$ Quad} & \textbf{$\mathcal{S}_{\mathrm{sym}}$ Quad Ceiling} & \textbf{Energy CCT} & \textbf{Projective CCT} & \textbf{True RK4} \\
+\midrule
+Bench.~2/6: Bolted 3-phase fault ($B_{\mathrm{fault}}{=}0$) & $65.7\text{ ms}$ & $159.5\text{ ms}$ ($123.5$ opt) & $79.4\text{ ms}$ & $\mathbf{91.6\text{ ms}}$ ($69.4\%$ true) & $132.0\text{ ms}$ \\
+Bench.~2/6: Generation-trip step ($-P^*$) & $65.7\text{ ms}$ & $159.5\text{ ms}$ ($123.5$ opt) & $78.5\text{ ms}$ & $\mathbf{433.9\text{ ms}}$ ($\mathbf{2.72\times}$ ceil.) & $500.0\text{ ms}$ \\
+Bench.~5 (4D): Bolted 3-phase fault at Bus~1 & $48.8\text{ ms}$ & $103.5\text{ ms}$ & --- (no energy) & $\mathbf{67.6\text{ ms}}$ ($\mathbf{80.5\%}$ true) & $83.9\text{ ms}$ \\
+Bench.~5 (4D): Bus~1 generation-trip step & $32.6\text{ ms}$ & $85.9\text{ ms}$ & --- (no energy) & $\mathbf{132.9\text{ ms}}$ ($\mathbf{1.55\times}$ ceil.) & $301.4\text{ ms}$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Practical Engineering Extensions: Voltage Coupling, Grid Import, Online CBF, and \texorpdfstring{$N-1$}{N-1} Contingency}\label{sec:v5_extensions}
+
+\subsection{Coupled \texorpdfstring{$P$--$Q$--$V$--$f$}{P-Q-V-f} Voltage--Angle Dynamics (\texttt{CoupledPQVfCert.lean})}
+
+Real grid-forming (GFM) inverters couple active-power frequency droop with reactive-power voltage regulation. We formalize a 3D coupled $P$--$Q$--$V$--$f$ GFM inverter model in state $(z, \omega, v)$---where $z = \theta - \theta^*$ ($\theta^* = 0.8$), $\omega = \dot{\theta}$, and $v = V - 1$ is the terminal voltage deviation under hard limits $|V - 1| \le 0.1$ ($B=1$, $G=2/5$, $M=1$, $D=2$, $k_q = 1/2$, voltage damping $-6v$):
+\begin{align*}
+  \dot{z} &= \omega, \qquad \dot{v} = -6v - \tfrac{1}{2}\bigl(\cos 0.8 - \cos(0.8{+}z)\bigr), \\
+  \dot{\omega} &= -2\omega - (1 + v)\bigl(\sin(0.8{+}z) - \sin 0.8 + \tfrac{2}{5}(\cos 0.8 - \cos(0.8{+}z))\bigr) - v\bigl(\sin 0.8 + \tfrac{2}{5}(1 - \cos 0.8)\bigr).
+\end{align*}
+Using the projective rational certificate
+\[
+N_{\mathrm{pqvf}}(z,\omega,v) = \tfrac{3}{5}z^2 + \tfrac{3}{5}z\omega + \tfrac{4}{5}\omega^2 + 36 v^2, \qquad L_{\mathrm{pqvf}}(z,\omega) = 1 - 2z - \tfrac{1}{2}\omega, \qquad c_{\mathrm{pqvf}} = \tfrac{1}{5},
+\]
+\texttt{CoupledPQVfCert.lean} proves exact Degree-6 Putinar SOS decay and trajectory convergence (Table~\ref{tab:master_summary}). The exact 3D ellipsoid $\Omega_{\mathrm{pqvf}}$ has volume $\mathrm{Vol}_3(\Omega_{\mathrm{pqvf}}) = 0.1573$ ($13.65\%$ of $\mathrm{Vol}_3(\mathcal{S}) = 1.1520$ vs.\ the symmetric 3D quadratic ceiling $0.2011 = 17.45\%$), while spanning $z \in [-1.117, +0.373]$ ($1.49\text{ rad}$ total angle span---\textbf{$1.86\times$ wider} than the symmetric quadratic limit $[-0.4, +0.4]$) and strictly enforcing $V \in [0.913, 1.087] \subseteq [0.9, 1.1]$. Note that $\mathrm{Vol}_3(\Omega_{\mathrm{pqvf}}) < 0.2011$ solely because the stiff $36 v^2$ penalty pinches the voltage axis inside $[0.913, 1.087]$ to maintain $\dot{V} < 0$ under reactive coupling, whereas the geometric ceiling $0.2011$ is dynamically unattainable.
+
+\subsection{Automated MATPOWER / PyPSA Import and Chordal-Sparse Lean Emitter}
+
+To eliminate manual JSON transcription on standard power-engineering test cases, \texttt{scripts/network\_import.py} parses MATPOWER \texttt{.m} case files (\texttt{baseMVA}, \texttt{bus}, \texttt{gen}, \texttt{branch}) and PyPSA CSV directories (\texttt{buses.csv}, \texttt{lines.csv}, \texttt{generators.csv}, \texttt{loads.csv}), solves the DC/AC equilibrium $\theta^*$, constructs a chordal tree decomposition, synthesizes decoupled 1D Degree-6 Putinar SOS certificates via CVXPY/CLARABEL, and emits standalone Lean~4 modules via \texttt{--matpower <case.m> --emit-lean} or \texttt{--pypsa-dir <dir> --emit-lean}. Tested end-to-end on a 9-bus MATPOWER radial feeder (\texttt{examples/case9\_radial.m}, $d=8$, $R/X = 0.35$, treewidth $1$, $8$ cliques, fill-in $0$), \texttt{projective\_verify.py} auto-synthesizes and kernel-verifies \texttt{Case9RadialAutoCert.lean} in \textbf{1m~3.4s} with strictly standard axioms.
+
+\subsection{Online Closed-Form Projective CBF Safety Filter (\texttt{ProjectiveCBF.lean})}
+
+Beyond offline RoA certification, any verified projective envelope $\Omega_c = \{x : E(x) = c\,L(x) - N(x) \ge 0\}$ acts directly as an algebraic Control Barrier Function (CBF)~\cite{ames2019} $h(x) = E(x)$ for real-time closed-loop safety filtering. Given a nominal control input $u_{\mathrm{nom}}(x)$ and control-affine dynamics $\dot{x} = f(x) + g(x) u$, the minimum-norm QP safety filter
+\[
+  u^*(x) = \arg\min_{u \in \mathbb{R}} \tfrac{1}{2}\|u - u_{\mathrm{nom}}(x)\|^2 \quad \text{s.t.} \quad \nabla E(x)\!\cdot\!(f(x) + g(x) u) + \alpha\, E(x) \ge 0
+\]
+admits an exact closed-form projection whenever $L_g E(x) \neq 0$. \texttt{ProjectiveCBF.lean} (build time \textbf{5.1~s}) kernel-verifies three general theorems: \texttt{cbf\_closed\_form\_filter\_valid} (feasibility), \texttt{cbf\_closed\_form\_min\_norm} (exact KKT optimality), and \texttt{cbf\_barrier\_forward\_invariant} (Nagumo forward invariance of $\{E(x) \ge 0\}$). In closed-loop simulation (\texttt{scripts/projective\_cbf\_sim.py}) under an aggressive destabilizing nominal controller, the unfiltered loop reaches $\max|x_1| = 1.7054\text{ rad}$ ($E_{\min} = -2.4602$, unsafe), whereas the Projective CBF filter intervenes in $1{,}859/4{,}000$ steps at \textbf{$2.99\,\mu\mathrm{s}$} mean latency ($4.91\,\mu\mathrm{s}$ p99), enforcing $\max|u| = 0.9994\text{ rad} \le 1.2000\text{ rad}$ ($E_{\min} = 0.002167 \ge 0$), as illustrated in Figure~\ref{fig:cbf}.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.92\textwidth]{projective_cbf_filter.png}
+\caption{Online closed-form Projective CBF safety filter (\texttt{ProjectiveCBF.lean}). Left: the unfiltered nominal controller (dashed red) exits $\mathcal{S}$, whereas the CBF-filtered trajectory (solid green) stays strictly inside $\Omega_c \subseteq \mathcal{S}$. Right: barrier value $E(x(t)) \ge 0$ over time at $2.99\,\mu\mathrm{s}$ mean latency.}
+\label{fig:cbf}
+\end{figure}
+
+\subsection{Simultaneous \texorpdfstring{$N-1$}{N-1} Contingency and Fault-Ride-Through Certification (\texttt{NMinus1ContingencyCert.lean})}
+
+We certify \textbf{one common projective rational envelope} $V(z_1, z_2) = (z_1^2 + z_2^2)/(1 - \tfrac{3}{2} z_1) \le \tfrac{1}{4}$ simultaneously across all four topological modes of a 3-bus lossy ring ($R/X = 0.4$)---intact plus each single-line outage---via four simultaneous Degree-6 Putinar SOS witnesses (\texttt{NMinus1ContingencyCert.lean}). This formulation assumes instantaneous post-contingency power re-dispatch maintaining the target operating point $u^* = (0.5, 0.2)$; un-redispatched $N-1$ outages shift the post-fault equilibrium $u^{*(m)}$ and require mode-specific envelopes or an ultimate-boundedness set enclosing all four equilibria. The four certified modes are: Mode~0 (intact ring), Mode~1 (line $(1,2)$ out), Mode~2 (line $(0,2)$ out), and Mode~3 (line $(0,1)$ out), proving \texttt{n\_minus\_1\_simultaneous\_roa\_theorem} across all four modes. As evaluated by \texttt{scripts/n\_minus\_1\_cct.py}, $\Omega_{N-1}$ has exact 2D area $0.8958$ ($20.74\%$ of $\mathrm{Vol}_2(\mathcal{S}_{N-1}) = 4.3200$, $z_1 \in [-0.7215, 0.3465]$) and guarantees simultaneous $N-1$ Fault-Ride-Through across all four post-fault topologies up to \textbf{41.2~ms} for a bolted 3-phase fault at Bus~1 ($49.5\%$ of true $83.2\text{ ms}$ RK4 CCT) and \textbf{98.1~ms} for a Bus~1 generation-trip step ($1.11\times$ the uncertified geometric disk $88.5\text{ ms}$).
+
+\subsection{Unified Master Summary and Complete 22-Module Lean 4 Build Audit}
+
+Table~\ref{tab:master_summary} consolidates all seven benchmarks, the polytopic robustness proof, and the four engineering extensions. All 22 Lean~4 modules compile under \texttt{leanprover/lean4:v4.16.0} and Mathlib4 \texttt{v4.16.0} with exit status \texttt{0}, zero warnings, no unproved placeholders (\texttt{sorry}), and no unverified compiler evaluation (\texttt{native\_decide}), depending strictly on Lean's three standard logical axioms (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}).
+
+\begin{table}[h]
+\centering
+\caption{Master summary of all machine-checked Lean~4 benchmarks and engineering extensions (complete kernel-verified proofs; no \texttt{sorry} or \texttt{native\_decide}; strictly standard axioms).}
+\label{tab:master_summary}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l c l l c r@{}}
+\toprule
+\textbf{Benchmark / Module} & \textbf{Dim} & \textbf{Primary Theorem} & \textbf{RoA / Metric} & \textbf{vs.\ Quad Ceiling} & \textbf{Build} \\
+\midrule
+Bench.~1 (\texttt{ProjectiveCertificate}) & 2D & \texttt{benchmark1\_roa\_theorem} & $2.6948$ ($62.38\%$) & $5.72\times$ ($+45.3\%$ SOS) & $77.0\text{ s}$ \\
+Bench.~2 (\texttt{SecondOrderCertificate}) & 2D & \texttt{benchmark2\_roa\_theorem} & $2.4615$ ($42.73\%$) & $2.18\times$ ($12.6\times$ energy) & $153.7\text{ s}$ \\
+Bench.~3 (\texttt{LossyRingCertificate}) & 2D & \texttt{benchmark3\_roa\_theorem} & $3.3245$ ($76.95\%$) & $7.05\times$ ($+74.6\%$ SOS) & $116.4\text{ s}$ \\
+Bench.~4 (\texttt{FiveBusLossySOS}) & 4D & \texttt{benchmark4\_roa\_theorem} & $1.4437$ ($7.26\%$) & $1.72\times$ ($2.04\times$ union) & $10\text{m }47\text{s}$ \\
+Bench.~5 (\texttt{ThreeMachineLossySOS}) & 4D & \texttt{benchmark5\_roa\_theorem} & $2.3336$ ($9.38\%$) & $2.19\times$ ($+118.9\%$) & $5\text{m }8.5\text{s}$ \\
+Bench.~6 (\texttt{HybridCurrentLimitGFM}) & 2D & \texttt{benchmark6\_hybrid\_roa\_theorem} & $3.1758$ ($55.13\%$) & $2.11\times$ ($+110.6\%$) & $49.9\text{ s}$ \\
+Bench.~7 (\texttt{NineBusSparseSOS}) & 8D & \texttt{benchmark7\_9bus\_roa\_theorem} & $1.0932$ ($0.0993\%$) & $1.26\times$ ($246\times$ smaller) & $2\text{m }35.6\text{s}$ \\
+Robust Box (\texttt{RobustParameterCert}) & 2D & \texttt{robust\_box\_2d\_all\_parameters\_nonneg} & $\pm 10\% D \times \pm 5\% B$ & Simultaneous box & $22.1\text{ s}$ \\
+Coupled $P$--$Q$--$V$--$f$ (\texttt{CoupledPQVfCert}) & 3D & \texttt{coupled\_pqvf\_roa\_theorem} & $0.1573$ ($|V{-}1|\le 0.1$) & $1.86\times$ angle span & $5\text{m }52.4\text{s}$ \\
+MATPOWER 9-Bus (\texttt{network\_import.py}) & 8D & \texttt{phi\_net\_le\_neg\_decay} & $8$ cliques, $0$ fill-in & Auto treewidth-1 & $1\text{m }3.4\text{s}$ \\
+Online CBF (\texttt{ProjectiveCBF}) & Gen & \texttt{cbf\_barrier\_forward\_invariant} & $\max|x_1|=0.9994$ & $2.99\,\mu\mathrm{s}$ mean & $5.1\text{ s}$ \\
+$N{-}1$ FRT (\texttt{NMinus1ContingencyCert}) & 2D & \texttt{n\_minus\_1\_simultaneous\_roa\_theorem} & $0.8958$ ($20.74\%$) & $1.11\times$ gen-trip CCT & $1\text{m }37.7\text{s}$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\section{Scalability, Limitations, and Outlook}\label{sec:outlook}
+
+\subsection{Generalization to Larger Meshed Networks and Closed-Loop Control}
+
+\begin{itemize}
+  \item \textbf{Exact Polytope Inclusion Scales Linearly in $|\mathcal{E}|$:} On any $N$-bus droop-controlled network, $\Omega_c = \{x : \Delta x^\top Q \Delta x \le c(1 - w^\top \Delta x)\}$ remains an off-center ellipsoid, so inclusion in $\mathcal{S} = \{u : |B_{\mathrm{inc}}^\top u| \le \gamma_{\max}\mathbf{1}\}$ reduces to $2|\mathcal{E}|$ independent S-lemma Schur-complement LMIs~\cite{polik2007}.
+  \item \textbf{Chordal-Sparse SOS Scaling:} Benchmark~7 demonstrates that chordal-clique decomposition reduces an 8D Gram matrix by $246\times$ and compiles $4\times$ faster than dense 4D. Extending \texttt{SparseSOSReflect.lean} from radial/star topologies to general low-treewidth meshed transmission grids (e.g., IEEE 39-bus) via tree-decomposition clique assemblies is a direct structural generalization.
+  \item \textbf{Closed-Loop Control Integration:} Because $E(x) = c\,L(x) - N(x)$ is a single quadratic polynomial evaluable in nanoseconds, projective rational certificates can serve directly as differentiable or algebraic safety filters inside Lyapunov-regularized reinforcement learning and GFM inverter control loops~\cite{cui2021}.
+\end{itemize}
+
+\subsection{Limitations}
+
+With coupled $P$--$Q$--$V$--$f$ dynamics, automated MATPOWER/PyPSA chordal synthesis, online CBF safety filtering, and simultaneous $N-1$ contingency certification now implemented and kernel-verified, two explicit scoping boundaries remain open for future work:
+\begin{enumerate}
+  \item \textbf{General High-Treewidth Meshed Grids ($d \ge 16$):} While \texttt{SparseSOSReflect.lean} and \texttt{network\_import.py} break the dense Gram-matrix barrier for radial and low-treewidth networks ($d = 8$), certifying tightly meshed $d \ge 16$ transmission networks with larger clique sizes ($k \ge 4$) will require multi-level clique-tree Putinar coupling in Lean~4.
+  \item \textbf{Residual Formalization Boundary:} While ODE/hybrid forward invariance, asymptotic convergence, polytopic parameter robustness, CBF optimality, and simultaneous $N-1$ RoA are all kernel-verified inside Lean~4, ODE/Filippov solution existence (Picard--Lindel\"of) and Lebesgue volume integrals remain outside Lean.
+\end{enumerate}
+
+\subsection{Conclusion}
+
+This work shows that the conservatism of classical Lyapunov certificates near heavily loaded microgrid equilibria is fundamentally geometric: central symmetry traps every quadratic sublevel set inside $\mathcal{S} \cap (2x^* - \mathcal{S})$. Restricting rational Lyapunov functions to an affine denominator resolves this obstruction while preserving convex-ellipsoidal geometry, exact S-lemma containment, and algebraic Putinar/chordal-sparse SOS verifiability. By verifying both pointwise inequalities and continuous ODE/hybrid trajectory convergence inside Lean~4 across 2D--8D benchmarks, projective rational envelopes provide a practical, machine-checked foundation for certifiable transient stability and real-time safety filtering in inverter-dominated grids.
+
+\appendix
+\section{Benchmark 1: Exact Rational S-Lemma SOS Witnesses}\label{app:sos1}
+
+With $E(u) = \frac{19}{50}L(u) - N(u)$ and parameters~\eqref{eq:params1}, all six faces of $\mathcal{S}$ satisfy the following exact identities (checked in Lean~4 by \texttt{ring} and \texttt{positivity}):
+{\small\begin{align*}
+\frac{6}{5} - u_1 - \frac{33}{50} E(u) &= \frac{99}{200}\Bigl(u_1 - \frac{7}{15}u_2 - \frac{5231}{4950}\Bigr)^2 + \frac{4411}{5000}\Bigl(u_2 - \frac{37013}{132330}\Bigr)^2 + \frac{27\,862\,883}{2\,205\,500\,000}, \\
+\frac{6}{5} + u_1 - \frac{33}{50} E(u) &= \frac{99}{200}\Bigl(u_1 - \frac{7}{15}u_2 + \frac{4769}{4950}\Bigr)^2 + \frac{4411}{5000}\Bigl(u_2 + \frac{32987}{132330}\Bigr)^2 + \frac{265\,022\,883}{2\,205\,500\,000}, \\
+\frac{6}{5} - u_2 - \frac{7}{15} E(u) &= \frac{7}{20}\Bigl(u_1 - \frac{7}{15}u_2 - \frac{7}{150}\Bigr)^2 + \frac{2807}{4500}\Bigl(u_2 - \frac{22927}{28070}\Bigr)^2 + \frac{161\,351\,009}{421\,050\,000}, \\
+\frac{6}{5} + u_2 - \frac{7}{15} E(u) &= \frac{7}{20}\Bigl(u_1 - \frac{7}{15}u_2 - \frac{7}{150}\Bigr)^2 + \frac{2807}{4500}\Bigl(u_2 + \frac{22073}{28070}\Bigr)^2 + \frac{174\,161\,009}{421\,050\,000}, \\
+\frac{6}{5} - (u_1 - u_2) - \frac{53}{79} E(u) &= \frac{159}{316}\Bigl(u_1 - \frac{7}{15}u_2 - \frac{2757}{2650}\Bigr)^2 + \frac{21253}{23700}\Bigl(u_2 + \frac{59967}{212530}\Bigr)^2 + \frac{152\,902\,969}{16\,789\,870\,000}, \\
+\frac{6}{5} + (u_1 - u_2) - \frac{53}{79} E(u) &= \frac{159}{316}\Bigl(u_1 - \frac{7}{15}u_2 + \frac{7529}{7950}\Bigr)^2 + \frac{21253}{23700}\Bigl(u_2 - \frac{66433}{212530}\Bigr)^2 + \frac{1\,447\,523\,369}{16\,789\,870\,000}.
+\end{align*}}
+
+\section{Benchmark 2: Exact Rational S-Lemma SOS Witnesses}\label{app:sos2}
+
+With $E_2(\delta, \omega) = \frac{12}{25}L_2(\delta, \omega) - N_2(\delta, \omega)$ and parameters~\eqref{eq:params2}, all four faces of $\mathcal{S} = [-\frac{6}{5}, \frac{6}{5}]^2$ and the denominator lower bound $L_2(\delta, \omega) \ge \frac{1}{10}$ satisfy the following exact identities (checked in \texttt{SecondOrderCertificate.lean} by \texttt{ring} and \texttt{positivity}):
+{\small\begin{align*}
+\tfrac{6}{5} - \delta - \tfrac{44}{87} E_2 &= \tfrac{44}{87}\bigl(\delta + \tfrac{7}{20}\omega - \tfrac{12591}{11000}\bigr)^2 + \tfrac{2607}{2900}\bigl(\omega + \tfrac{15079}{130350}\bigr)^2 + \tfrac{3530647}{236259375}, \\
+\tfrac{6}{5} + \delta - \tfrac{44}{87} E_2 &= \tfrac{44}{87}\bigl(\delta + \tfrac{7}{20}\omega + \tfrac{9159}{11000}\bigr)^2 + \tfrac{2607}{2900}\bigl(\omega - \tfrac{35671}{130350}\bigr)^2 + \tfrac{64180522}{236259375}, \\
+\tfrac{6}{5} - \omega - \tfrac{29}{79} E_2 &= \tfrac{29}{79}\bigl(\delta + \tfrac{7}{20}\omega - \tfrac{39}{250}\bigr)^2 + \tfrac{261}{400}\bigl(\omega - \tfrac{435716}{515475}\bigr)^2 + \tfrac{1804011202}{5090315625}, \\
+\tfrac{6}{5} + \omega - \tfrac{29}{79} E_2 &= \tfrac{29}{79}\bigl(\delta + \tfrac{7}{20}\omega - \tfrac{39}{250}\bigr)^2 + \tfrac{261}{400}\bigl(\omega + \tfrac{354284}{515475}\bigr)^2 + \tfrac{2608152202}{5090315625}, \\
+L_2 - \tfrac{1}{10} - \tfrac{121}{79} E_2 &= \tfrac{121}{79}\bigl(\delta + \tfrac{7}{20}\omega - \tfrac{70663}{60500}\bigr)^2 + \tfrac{1089}{400}\bigl(\omega + \tfrac{6799}{238975}\bigr)^2 + \tfrac{2052161}{39006250}.
+\end{align*}}
+
+\begin{thebibliography}{10}
+
+\bibitem{simpson2013}
+J.~W. Simpson-Porco, F.~D\"orfler, and F.~Bullo,
+``Synchronization and power sharing for droop-controlled inverters in islanded microgrids,''
+\emph{Automatica}, vol.~49, no.~9, pp.~2603--2611, 2013.
+\url{https://arxiv.org/abs/1206.5033}
+
+\bibitem{dorfler2013}
+F.~D\"orfler, M.~Chertkov, and F.~Bullo,
+``Synchronization in complex oscillator networks and smart grids,''
+\emph{Proceedings of the National Academy of Sciences}, vol.~110, no.~6, pp.~2005--2010, 2013.
+
+\bibitem{dorfler2012}
+F.~D\"orfler and F.~Bullo,
+``Synchronization and transient stability in power networks and nonuniform Kuramoto oscillators,''
+\emph{SIAM Journal on Control and Optimization}, vol.~50, no.~3, pp.~1616--1642, 2012.
+
+\bibitem{jafarpour2019}
+S.~Jafarpour and F.~Bullo,
+``Synchronization of Kuramoto oscillators via cutset projections,''
+\emph{IEEE Transactions on Automatic Control}, vol.~64, no.~7, pp.~2830--2844, 2019.
+
+\bibitem{chiang1987}
+H.-D. Chiang, F.~F. Wu, and P.~P. Varaiya,
+``Foundations of direct methods for power system transient stability analysis,''
+\emph{IEEE Transactions on Circuits and Systems}, vol.~34, no.~2, pp.~160--173, 1987.
+
+\bibitem{cui2021}
+W.~Cui and B.~Zhang,
+``Lyapunov-regularized reinforcement learning for power system transient stability,''
+\emph{IEEE Control Systems Letters}, vol.~6, pp.~974--979, 2022 (arXiv:2103.03869).
+\url{https://par.nsf.gov/servlets/purl/10289980}
+
+\bibitem{poolla2024}
+B.~K. Poolla, Y.~Lin, A.~Bernstein, E.~Mallada, and D.~Gro\ss,
+``Dynamic shaping of grid response of multi-machine multi-inverter systems through grid-forming IBRs,''
+National Renewable Energy Laboratory, NREL/CP-5D00-88101, 2024.
+\url{https://www.nrel.gov/docs/fy24osti/88101.pdf}
+
+\bibitem{vannelli1985}
+A.~Vannelli and M.~Vidyasagar,
+``Maximal Lyapunov functions and domains of attraction for autonomous nonlinear systems,''
+\emph{Automatica}, vol.~21, no.~1, pp.~69--80, 1985.
+
+\bibitem{chesi2013}
+G.~Chesi,
+``Rational Lyapunov functions for estimating and controlling the robust domain of attraction,''
+\emph{Automatica}, vol.~49, no.~4, pp.~1051--1057, 2013.
+
+\bibitem{polik2007}
+I.~P\'olik and T.~Terlaky,
+``A survey of the S-lemma,''
+\emph{SIAM Review}, vol.~49, no.~3, pp.~371--418, 2007.
+
+\bibitem{parrilo2000}
+P.~A. Parrilo,
+\emph{Structured Semidefinite Programs and Semialgebraic Geometry Methods in Robustness and Optimization},
+Ph.D.\ dissertation, California Institute of Technology, 2000.
+
+\bibitem{topcu2008}
+U.~Topcu, A.~Packard, and P.~Seiler,
+``Local stability analysis using simulations and sum-of-squares programming,''
+\emph{Automatica}, vol.~44, no.~10, pp.~2669--2675, 2008.
+
+\bibitem{gao2021}
+Y.-C. Chang, N.~Roohi, and S.~Gao,
+``Neural Lyapunov control,''
+\emph{Advances in Neural Information Processing Systems (NeurIPS)}, vol.~32, 2019.
+
+\bibitem{platzer2018}
+A.~Platzer,
+\emph{Logical Foundations of Cyber-Physical Systems},
+Springer, 2018. KeYmaera~X: \url{https://logic.kastel.kit.edu/research/keymaerax/}
+
+\bibitem{gokhale2024}
+A.~Gokhale,
+\emph{ControlLib} (formerly \emph{LeanForControl}): Formalizing control theory and Lyapunov stability in Lean~4 / Mathlib4,
+GitHub repository (accessed 2026).
+\url{https://github.com/AnandGokhale/ControlLib}
+
+
+\bibitem{vu2016}
+T.~L. Vu and K.~Turitsyn,
+``Lyapunov functions family approach to transient stability assessment,''
+\emph{IEEE Transactions on Power Systems}, vol.~31, no.~2, pp.~1269--1277, 2016.
+
+\bibitem{filippov1988}
+A.~F. Filippov,
+\emph{Differential Equations with Discontinuous Righthand Sides},
+Mathematics and Its Applications, Kluwer Academic Publishers, 1988.
+
+\bibitem{waki2006}
+H.~Waki, S.~Kim, M.~Kojima, and M.~Muramatsu,
+``Sums of squares and semidefinite program relaxations for polynomial optimization problems with structured sparsity,''
+\emph{SIAM Journal on Optimization}, vol.~17, no.~1, pp.~218--242, 2006.
+
+\bibitem{ames2019}
+A.~D. Ames, S.~Coogan, M.~Egerstedt, G.~Notomista, K.~Sreenath, and P.~Tabuada,
+``Control Barrier Functions: Theory and applications,''
+in \emph{Proceedings of the 18th European Control Conference (ECC)}, pp.~3420--3431, 2019.
+
+\bibitem{taul2020}
+M.~G. Taul, X.~Wang, P.~Davari, and F.~Blaabjerg,
+``Current limiting control with enhanced dynamics of grid-forming converters during fault conditions,''
+\emph{IEEE Journal of Emerging and Selected Topics in Power Electronics}, vol.~8, no.~2, pp.~1062--1073, 2020.
+
+\end{thebibliography}
+
+\end{document}

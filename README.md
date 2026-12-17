@@ -4,67 +4,79 @@
 [![Lean 4](https://img.shields.io/badge/Lean%204-v4.16.0-blue)](https://lean-lang.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-Machine-checked **Lean 4 / Mathlib4 (`v4.16.0`)** formalization—**zero `sorry`, zero `native_decide`, strictly standard axioms `[propext, Classical.choice, Quot.sound]`**—accompanying the preprint [`paper/marcus_2026_projective_lyapunov_microgrids.pdf`](paper/marcus_2026_projective_lyapunov_microgrids.pdf).
+Machine-checked **Lean 4 / Mathlib4 (`v4.16.0`)** formalization of projective rational Lyapunov functions $V(x) = \frac{\Delta x^\top Q \Delta x}{1 - w^\top \Delta x}$ certifying regions of attraction (RoA) inside safe polytopes for droop-controlled and grid-forming (GFM) inverter models, accompanying the preprint [`paper/marcus_2026_projective_lyapunov_microgrids.pdf`](paper/marcus_2026_projective_lyapunov_microgrids.pdf) (LaTeX source in [`paper/`](paper/)).
+
+All 22 Lean modules build with **zero `sorry`, zero `native_decide`**, and every audited theorem depends only on `[propext, Classical.choice, Quot.sound]`.
 
 Repository: <https://github.com/joshua-d-marcus/projective-lyapunov-microgrids>
 
 ## Formalization Scope & Trust Boundary
 
-Inside the Lean 4 kernel, the two certificates (`certified_3bus_envelope` and `certified_2nd_order_envelope`) formally verify all pointwise Lyapunov inequalities on $\mathbb{R}^2$:
-- Equilibrium membership and $V(x^*) = 0$;
-- Strict positivity $V(x) > 0$ on $\Omega_c \setminus \{x^*\}$;
-- Sublevel inclusion `h_sublevel` ($x \in \Omega_c \implies V(x) \le c$) and safety polytope containment $\Omega_c \subseteq \mathcal{S}$ via exact rational S-lemma SOS witnesses;
-- $\Omega_c$ is exactly the sublevel set: `omega_iff_sublevel` and `omega2_iff_sublevel` prove $x \in \Omega_c \iff L(x) > 0 \wedge V(x) \le c$ for each benchmark. (The generic structures `CertifiedEnvelope3` / `CertifiedSecondOrder` take `inOmega` as a parameter and require only $\Omega \subseteq \{V \le c\}$; the exact characterization is proved for the two benchmark instances, not by the structures themselves.)
-- Quotient-rule partial derivatives tied directly to $V$ via Mathlib `HasDerivAt` (`h_dVdu1`, `h_dVdu2` and `h_dVd1`, `h_dVd2`);
-- Strict Lie-derivative decay $\nabla V(x) \cdot f(x) < 0$ on $\Omega_c \setminus \{x^*\}$ via an analytic Taylor–Lagrange proof near $x^*$ and a kernel-verified fixed-point `Int` interval tree (`by decide`).
+**Inside the Lean 4 kernel**, for each benchmark certificate:
+- Safety: $\Omega_c \subseteq \mathcal{S}$ via exact rational S-lemma witnesses, and positivity of the denominator $L$ on $\Omega_c$.
+- $\Omega_c$ is exactly the sublevel set: `omega_iff_sublevel`, `omega2_iff_sublevel`, `omega3_iff_sublevel`, … prove $x \in \Omega_c \iff L(x) > 0 \wedge V(x) \le c$.
+- Quotient-rule derivatives of $V$ tied to Mathlib `HasDerivAt`.
+- Strict Lie-derivative decay $\nabla V \cdot f < 0$ on $\Omega_c \setminus \{x^*\}$ for the actual sine/cosine dynamics, via Taylor–Lagrange bounds near $x^*$ plus either a kernel-checked `Int` interval tree (`by decide`, 2D benchmarks 1–3) or an exact rational Putinar / chordal-sparse SOS identity (benchmarks 4–7 and extensions).
+- **Trajectory theorems** (`TrajectoryStability.lean` and the `*_roa_theorem`s in the extension modules): for **any given** continuous $\varphi$ that satisfies the ODE (`HasDerivAt`) for $t \ge 0$ with $\varphi(0) \in \Omega_c$, Lean proves $\varphi(t) \in \Omega_c \subseteq \mathcal{S}$ for all $t \ge 0$ and $\varphi(t) \to x^*$.
 
-**Outside Lean 4:** ODE trajectory existence/uniqueness, forward invariance of $\Omega_c$, asymptotic convergence $x(t) \to x^*$ (standard Picard–Lindelöf and Lyapunov direct method), 2D area integrals, and the general-dimension ellipsoid ceiling (Theorem 3.1 / Corollary 3.2 in the paper; Lean formalizes only the benchmark-specific symmetrized-box linear inclusions `symmetrized_obstruction` and `symmetrized_obstruction_2nd`).
+**Outside Lean 4:**
+- Existence and uniqueness of ODE solutions. The trajectory theorems take a solution as a hypothesis; they do not construct one. For the hybrid current-limited model (Benchmark 6) the solution concept is a Filippov solution with an admissible switching selector, also supplied as a hypothesis.
+- All areas, volumes and percentages of $\mathcal{S}$, the quadratic-ceiling values, the "true RoA" figures (RK4 simulation on a grid), critical clearing times, and CBF latency figures. These come from Python scripts or from the paper, not from Lean.
+- The degree-4 SOS comparison baselines in the paper. The "globally optimized" degree-4 baseline is a multi-seed differential-evolution search, so it is a heuristic best found, not a certified optimum. The script that produced it is not in this repository.
+- The general-dimension quadratic ceiling (paper Theorem 3.1 / Corollary 3.2). Lean formalizes only the benchmark-specific symmetrized-box inclusions (`symmetrized_obstruction`, `symmetrized_obstruction_2nd`).
+- `RobustParameterCert.lean` proves a general convex-hull decay lemma and that four vertex polynomial certificates are nonnegative on $\Omega_{\mathrm{rob}}$. The link from those vertex polynomials to the sine dynamics at each vertex parameter is not stated in that module, and it has no trajectory theorem.
+- `ProjectiveCBF.lean` proves generic facts about the closed-form half-space projection (feasibility, minimum norm) and a scalar barrier invariance lemma. It is not instantiated on a specific microgrid model in Lean.
 
-## Verified 2D Proof-of-Concept Benchmarks
+## Benchmarks & Modules
 
-1. **Benchmark 1 (`ProjectiveCertificate.lean`) — 3-Bus Cyclic First-Order Droop Ring (Warm-Up)**
-   - Equilibrium $u^* = (9/10, 1/5)$, safe polytope $\mathcal{S} = \{|u_1|, |u_2|, |u_1 - u_2| \le 6/5\}$ ($\operatorname{Area}(\mathcal{S}) = 4.32$).
-   - *Note:* On this uniform first-order model, simpler Nagumo / $\ell_\infty$ box invariance already certifies $100\%$ of $\mathcal{S}$. Benchmark 1 isolates the single-quadratic symmetry ceiling ($\frac{3\pi}{20} \approx 0.4712$, paper Thm 3.1 / Cor 3.2; box inclusion in Lean via `symmetrized_obstruction`).
-   - Certifies the projective rational envelope $V_{\text{proj}}(u) \le 19/50$ (area $2.6948$, $62.38\%$ of $\mathcal{S}$, $5.72\times$ the single-quadratic ceiling) with `HasDerivAt` partial derivatives and **strict** decay $\dot{V}(u) < 0$ via 6 exact rational S-lemma SOS witnesses and a 342-leaf `Int` interval tree (`by decide`).
+Areas, ratios and percentages below are computed outside Lean (see the paper and scripts).
 
-2. **Benchmark 2 (`SecondOrderCertificate.lean`) — 2-Bus Second-Order Virtual-Inertia Droop Inverter**
-   - Swing / low-pass-filtered droop model $M\ddot{\delta} + D\dot{\delta} = P^* - B\sin\delta$ ($M=1, D=3/2, B=1, \delta^*=9/10, \omega^*=0$, damping ratio $\zeta \approx 0.95$) on the **non-invariant** safe box $\mathcal{S} = [-6/5, 6/5]^2$ ($\operatorname{Area}(\mathcal{S}) = 5.76$, where Nagumo $\ell_\infty$ polytopic invariance fails).
-   - Single-quadratic ceiling $\frac{9\pi}{25} \approx 1.1310$ (paper Thm 3.1 / Cor 3.2; box inclusion in Lean via `symmetrized_obstruction_2nd`).
-   - Certifies the projective rational envelope $V_2(\delta, \omega) \le 12/25$ (area $2.4615$, $42.73\%$ of $\mathcal{S}$, $2.18\times$ the single-quadratic ceiling and $12.6\times$ classical energy) with `HasDerivAt` partial derivatives and **strict** decay $\dot{V}_2 < 0$ via 5 exact rational S-lemma SOS witnesses and a chunked 3,675-leaf `Int` interval tree (`by decide`, 46 chunks).
+| Benchmark / module | Dim | Model | Certified region (outside-Lean area, % of $\mathcal{S}$) | Ratio to quadratic ceiling | Lean decay method | Lean trajectory theorem |
+|---|---:|---|---|---|---|---|
+| Bench. 1 `ProjectiveCertificate.lean` | 2 | 3-bus lossless first-order droop ring | 2.6948 (62.38%) | 5.72× | S-lemma + 342-leaf interval tree | `benchmark1_roa_theorem` |
+| Bench. 2 `SecondOrderCertificate.lean` | 2 | 2-bus second-order GFM ($\ell_\infty$ invariance fails) | 2.4615 (42.73%) | 2.18× | S-lemma + 3,675-leaf interval tree | `benchmark2_roa_theorem` |
+| Bench. 3 `LossyRingCertificate.lean` | 2 | 3-bus lossy ring, $R/X = 0.4$ | 3.3245 (76.95%) | 7.05× | S-lemma + 831-leaf interval tree | `benchmark3_roa_theorem` |
+| Bench. 4 `FiveBusLossySOS.lean` | 4 | 5-bus lossy heterogeneous ring | 1.4437 (7.26%) | 1.72× | degree-6 Putinar SOS | `benchmark4_roa_theorem` |
+| Bench. 5 `ThreeMachineLossySOS.lean` | 4 | Kron-reduced 3-machine lossy second-order | 2.3336 (9.38%) | 2.19× | degree-6 Putinar SOS | `benchmark5_roa_theorem` |
+| Bench. 6 `HybridCurrentLimitGFM.lean` | 2 | current-limited GFM, $u_{\mathrm{sat}} = 1.0$ (Filippov) | 3.1758 (55.13%) | 2.11× | two-mode Putinar SOS | `benchmark6_hybrid_roa_theorem` |
+| Bench. 7 `NineBusSparseSOS.lean` | 8 | 9-bus lossy radial network | 1.0932 (0.0993%) | 1.26× | chordal-sparse SOS | `benchmark7_9bus_roa_theorem` |
+| Ext. `CoupledPQVfCert.lean` | 3 | coupled P–Q–V–f GFM, $\lvert V-1\rvert \le 0.1$ | 0.1573 (13.65%) | see paper | degree-6 Putinar SOS | `coupled_pqvf_roa_theorem` |
+| Ext. `NMinus1ContingencyCert.lean` | 2 | one envelope for intact + three line-outage modes | 0.8958 (20.74%) | 0.70× (area) | four-mode degree-6 SOS | `n_minus_1_simultaneous_roa_theorem` |
+| Ext. `RobustParameterCert.lean` | 2 | ±10% damping × ±5% susceptance box | — | — | vertex polynomial certificates (see trust boundary) | none |
+| Ext. `ProjectiveCBF.lean` | — | closed-form CBF projection | — | — | generic lemmas (see trust boundary) | none |
 
-## Reproducing the Verification Locally
+Supporting modules: `Spec.lean`, `SinBounds.lean`, `CosBounds.lean`, `CertTree.lean`, `CertTree2ndOrder.lean`, `CertTreeLossy.lean`, `SOSReflect.lean`, `SparseSOSReflect.lean`, `FiveBusSOSData.lean`, `ThreeMachineSOSData.lean`, `TrajectoryStability.lean`.
+
+## Reproducing the Verification
 
 ```bash
-# 1. Fetch prebuilt Mathlib4 cache and run full Lean 4 kernel verification:
+# Full Lean 4 kernel verification (toolchain pinned in lean-toolchain)
 lake exe cache get
 lake build
 
-# 2. (Optional) Run the independent Python stdlib verifiers & deterministic tree generators:
+# Independent Python stdlib verifiers and deterministic tree generators (Benchmarks 1-2)
 python3 scripts/certify_lyapunov.py --emit-lean CertTree.lean
 python3 scripts/certify_second_order.py --emit-lean CertTree2ndOrder.lean
 ```
 
-The main theorems report strictly the three standard Lean 4 axioms:
-```text
-'DroopMicrogrid.Benchmark3Bus.certified_3bus_envelope' depends on axioms: [propext, Classical.choice, Quot.sound]
-'DroopMicrogrid.Benchmark3Bus.symmetrized_obstruction' depends on axioms: [propext, Classical.choice, Quot.sound]
-'DroopMicrogrid.SecondOrder.certified_2nd_order_envelope' depends on axioms: [propext, Classical.choice, Quot.sound]
-'DroopMicrogrid.SecondOrder.symmetrized_obstruction_2nd' depends on axioms: [propext, Classical.choice, Quot.sound]
-'DroopMicrogrid.Benchmark3Bus.omega_iff_sublevel' depends on axioms: [propext, Classical.choice, Quot.sound]
-'DroopMicrogrid.SecondOrder.omega2_iff_sublevel' depends on axioms: [propext, Classical.choice, Quot.sound]
+The remaining scripts need `numpy` and `scipy`; `projective_verify.py` also needs `cvxpy` for its SOS step.
+
+```bash
+# Generic verifier: S-lemma check, sampling-based falsification, Putinar SOS, optional Lean emitter
+python3 scripts/projective_verify.py examples/gfm_lossy_valid.json --emit-lean /tmp/MyCert.lean
+python3 scripts/projective_verify.py examples/gfm_invalid_counterexample.json   # S-lemma counterexample
+python3 scripts/projective_verify.py examples/gfm_invalid_lie.json              # Lie-derivative counterexample
+
+# MATPOWER import + chordal-sparse SOS + Lean emitter
+python3 scripts/projective_verify.py --matpower examples/case9_radial.m --emit-lean /tmp/Case9RadialAutoCert.lean
+
+# Simulation benchmarks (outside Lean): CCT tables, CBF filter, N-1 contingency
+python3 scripts/engineering_payoff.py
+python3 scripts/projective_cbf_sim.py   # latency figures are machine-dependent
+python3 scripts/n_minus_1_cct.py
 ```
 
-## Repository Contents
-
-- `paper/marcus_2026_projective_lyapunov_microgrids.pdf` — Accompanying preprint.
-- `Spec.lean` — Formal specification `CertifiedEnvelope3` (including Mathlib `HasDerivAt` fields and strict `h_lie_neg : dV/dt < 0`).
-- `SinBounds.lean` — Verified Taylor–Lagrange bounds on $\sin/\cos$ and sound fixed-point `Int` interval arithmetic.
-- `CertTree.lean`, `ProjectiveCertificate.lean` — Benchmark 1 proof tree and Lean 4 certificate.
-- `CertTree2ndOrder.lean`, `SecondOrderCertificate.lean` — Benchmark 2 chunked proof tree and Lean 4 certificate.
-- `scripts/certify_lyapunov.py`, `scripts/certify_second_order.py` — Independent Python stdlib exact-rational SOS verifiers and deterministic Lean tree generators.
-- `.github/workflows/lean_action_ci.yml` — GitHub Actions CI workflow running `lake build`, enforcing the standard-axioms audit, and running both Python verifiers.
-- `lean-toolchain`, `lakefile.lean`, `lake-manifest.json` — Pins Lean 4 & Mathlib4 `v4.16.0`.
-- `LICENSE` — MIT License.
+A falsification pass that finds no counterexample is not a proof; only the emitted Lean file, once it compiles, is a check.
 
 ## License
 
