@@ -11,4 +11,14 @@ The table records module and theorem names for individual instances.
 | Geometry, robustness, contingency and controller results | QuadraticCeiling.lean, RobustBoxSineCert.lean, NMinus1ContingencyCert.lean, NMinus1ProjectiveFamily.lean, CoupledPQVfCert.lean and ProjectiveCBFInverter.lean, as scoped in the [README](README.md#formalization-scope--trust-boundary) | Each statement retains its model and trajectory hypotheses. |
 | Numerical comparisons in the preprint | scripts/paper_numbers.py and results/reproduce/paper_numbers.csv | Numerical evidence only. Some rows have no generator. A search that fails to find a violation cannot establish nonexistence. |
 
-The [feeder contract](open_problems.md) describes work to verify. A contract is not a theorem.
+## Coupled feeder transfer test
+
+For the [specified damping and field](open_problems.md), `witness_boundary`
+and `boundaryRate_neg` in Case9CoupledBoundary.lean give E = 0 and a
+directional derivative below −1/125. The conditional theorems
+`coupled_boundary_derivative` and `immediate_exit` require a supplied
+path with the specified instantaneous velocities. No solution existence
+or instability conclusion follows from these statements alone.
+The separate numerical bounds for generator and line limits come from
+scripts/check_case9_boundary.py and the argument in open_problems.md.
+They are outside the kernel.

@@ -24,3 +24,26 @@ between −0.133 and −0.132 for the specified damping. This value is a test ta
 - #9 asks for an almost-everywhere trajectory argument for the hybrid model.
 - #14 asks for a verified meshed example above dimension eight.
 - Require a feasible dispatch and explicit line and generator limits before using any certificate to make an operational decision.
+
+## Operating limits
+
+The independent stdlib check reads the case values as fractions. It encloses
+sine and cosine by degree-18 Taylor polynomials with absolute error at most
+|a|¹⁹/19!. Use nodal centres obtained by adding the rounded branch angles
+from the slack. Hold bus 1 fixed. Give buses 3–5 radii 0.55 rad and other
+non-slack buses 0.50 rad, then repeat with all radii divided by 500.
+
+On each edge let A be the absolute centre difference plus both radii.
+Here A < 1.12, so B cos(A) − G sin(A) bounds the directed slope from
+below and sqrt(B² + G²) bounds it from above, where B = x/(r²+x²) and
+G = r/(r²+x²). For a non-slack bus i sum slope times (radius i − radius j)
+over its neighbours, using the upper slope for negative gaps. By the mean
+value theorem this sum minus the absolute centre mismatch bounds the
+inward margin at either face. The script checks positive margins.
+At any equilibrium in the smaller box the same upper slope bounds the
+variation in total slack injection. The resulting interval lies below
+the −100 MW minimum. This calculation assumes unlimited slack balancing.
+
+At e₀ = 0.1 with other errors zero, E = 0.15. The magnitude of active
+power alone exceeds RATE_A on 2–1. Neither check certifies operation.
+These interval computations and this face argument are outside Lean.
