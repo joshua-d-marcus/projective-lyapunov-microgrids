@@ -20,4 +20,19 @@ checks. This path performs no operational feasibility certification.
 | Geometry, robustness, contingency and controller results | QuadraticCeiling.lean, RobustBoxSineCert.lean, NMinus1ContingencyCert.lean, NMinus1ProjectiveFamily.lean, CoupledPQVfCert.lean and ProjectiveCBFInverter.lean, as scoped in the [README](README.md#formalization-scope--trust-boundary) | Each statement retains its model and trajectory hypotheses. |
 | Numerical comparisons in the preprint | scripts/paper_numbers.py and results/reproduce/paper_numbers.csv | Numerical evidence only. Some rows have no generator. A search that fails to find a violation cannot establish nonexistence. |
 
-The [feeder contract](open_problems.md) describes work to verify. A contract is not a theorem.
+## Coupled feeder transfer test
+
+For the [coupled field](open_problems.md) with bus 1 fixed, D₂ = 1/10
+and D₃ through D₉ equal to one, `witness_boundary`
+and `boundaryRate_neg` in Case9CoupledBoundary.lean give E = 0 at
+e = (6, 0, 0, 0, 0, 2, 3, 4)/25 and a
+directional derivative below −1/125. The conditional theorems
+`coupled_boundary_derivative` and `immediate_exit` require a supplied
+path with the specified instantaneous velocities. The separate theorem
+`exists_exiting_solution` uses local Picard–Lindelöf existence at this
+witness to exhibit a coupled solution that immediately leaves. This
+precludes invariance of this envelope for this field. It does not
+establish instability or failure for every damping choice.
+The separate numerical bounds for generator and line limits come from
+scripts/check_case9_boundary.py and the argument in open_problems.md.
+They are outside the kernel.
