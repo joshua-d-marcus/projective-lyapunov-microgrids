@@ -32,17 +32,18 @@ jobs:
       - name: Python regression tests (v5.1 findings)
         run: python3 -m unittest discover -s tests -v
 
-      - name: Regenerate the MATPOWER certificate so lake build compiles the pipeline's current output
+      - name: Regenerate the MATPOWER certificate and require it to match the committed file
         run: |
           set -o pipefail
           python3 scripts/projective_verify.py --matpower examples/case9_radial.m --emit-lean Case9RadialAutoCert.lean | tee gen.log
-          git diff --stat -- Case9RadialAutoCert.lean || true
+          # The committed file is the one lake build compiles; fail if the pipeline output differs.
+          git diff --exit-code -- Case9RadialAutoCert.lean
 
-      - name: Regenerate the robust-box certificate so lake build compiles the pipeline's current output
+      - name: Regenerate the robust-box certificate and require it to match the committed file
         run: |
           set -o pipefail
           python3 scripts/projective_verify.py examples/gfm_lossy_valid.json --robust-box 9/5,11/5,19/20,21/20 --emit-lean RobustBoxSineCert.lean | tee robust_gen.log
-          git diff --stat -- RobustBoxSineCert.lean || true
+          git diff --exit-code -- RobustBoxSineCert.lean
 
       - name: Fetch Mathlib cache, build Lean 4 proofs, and enforce axiom audit
         run: |

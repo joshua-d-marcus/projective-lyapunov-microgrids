@@ -113,10 +113,14 @@ class N1Model:
         """List over modes of (f1, f2) arrays."""
         ga = self.g(self.u1 + z1, self.u1)
         gb = self.g(self.u2 + z2, self.u2)
-        gt = self.g(self.d12 + z1 - z2, self.d12)
+        # Directed tie flows: bus 1 -> 2 is g(d, d*), bus 2 -> 1 is g(-d, -d*), so the loss
+        # term has the same sign at both ends (as in NMinus1ContingencyCert.lean).
+        d = self.d12 + z1 - z2
+        g12 = self.g(d, self.d12)
+        g21 = self.g(-d, -self.d12)
         out = []
         for b01, b02, b12 in self.MODES:
-            out.append((-(b01 * ga + b12 * gt) / self.D, -(b02 * gb - b12 * gt) / self.D))
+            out.append((-(b01 * ga + b12 * g12) / self.D, -(b02 * gb + b12 * g21) / self.D))
         return out
 
     def fault_path(self, t):
@@ -129,27 +133,44 @@ class N1Model:
         return (self.p1 / self.D) * D0_N1
 
     def secant_ranges(self, n=20001):
-        """Ranges of secant slopes (g(d)-g(ds))/(d-ds) over the safe region, by dense sampling."""
+        """Secant slope ranges over the safe region, by dense sampling with a small margin.
+
+        Returns ground 1 and ground 2 (slope of g), then the tie line's sine part
+        B (sin d - sin d*) / h and loss part G (cos d* - cos d) / h separately, since
+        bus 1 sends (sine + loss) h and bus 2 sends (loss - sine) h.
+        """
+        def pad(s):
+            span = float(s.max() - s.min())
+            return (float(s.min()) - 1e-3 * span - 1e-6, float(s.max()) + 1e-3 * span + 1e-6)
+
         out = []
-        for ds, lim in ((self.u1, self.gmax), (self.u2, self.gmax), (self.d12, self.tmax)):
+        for ds, lim in ((self.u1, self.gmax), (self.u2, self.gmax)):
             d = np.linspace(-lim, lim, n)
             h = d - ds
             with np.errstate(divide="ignore", invalid="ignore"):
                 s = self.g(d, ds) / h
-            deriv = (self.B * math.cos(ds) + self.G * math.sin(ds)) / 1.0
-            s = np.where(np.abs(h) < 1e-9, deriv, s)
-            span = float(s.max() - s.min())
-            out.append((float(s.min()) - 1e-3 * span - 1e-6, float(s.max()) + 1e-3 * span + 1e-6))
-        return out  # ground 1, ground 2, tie
+            s = np.where(np.abs(h) < 1e-9, self.B * math.cos(ds) + self.G * math.sin(ds), s)
+            out.append(pad(s))
+        ds = self.d12
+        d = np.linspace(-self.tmax, self.tmax, n)
+        h = d - ds
+        with np.errstate(divide="ignore", invalid="ignore"):
+            sig = self.B * (np.sin(d) - math.sin(ds)) / h
+            gam = self.G * (math.cos(ds) - np.cos(d)) / h
+        small = np.abs(h) < 1e-9
+        sig = np.where(small, self.B * math.cos(ds), sig)
+        gam = np.where(small, self.G * math.sin(ds), gam)
+        out += [pad(sig), pad(gam)]
+        return out  # ground 1, ground 2, tie sine, tie loss
 
     def secant_vertices(self):
         """For each mode, the list of K matrices (z' = -K z) at the vertices of the slope box."""
-        (x0, x1), (y0, y1), (v0, v1) = self.secant_ranges()
+        (x0, x1), (y0, y1), (s0, s1), (g0, g1) = self.secant_ranges()
         Ks = []
         for b01, b02, b12 in self.MODES:
-            for x, y, v in product((x0, x1) if b01 else (0.0,), (y0, y1) if b02 else (0.0,),
-                                   (v0, v1) if b12 else (0.0,)):
-                Ks.append(np.array([[x + v, -v], [-v, y + v]]) / self.D)
+            for x, y, sg, gm in product((x0, x1) if b01 else (0.0,), (y0, y1) if b02 else (0.0,),
+                                        (s0, s1) if b12 else (0.0,), (g0, g1) if b12 else (0.0,)):
+                Ks.append(np.array([[x + sg + gm, -(sg + gm)], [gm - sg, y + sg - gm]]) / self.D)
         return Ks
 
     def label(self):
@@ -607,8 +628,9 @@ def run_point(spec):
             if name != "quad_sec":
                 row[f"{name}_simcheck{sfx}"] = simulate_check(model, Q, w, c)
             if objective == "entry":
-                row[f"{name}_cert"] = (f"Q=[[{Q[0,0]:.5g},{Q[0,1]:.5g}],[{Q[1,0]:.5g},{Q[1,1]:.5g}]] "
-                                       f"w=[{w[0]:.5g},{w[1]:.5g}] c={c:.6g}")
+                # Full precision (repr), so a saved certificate re-checks exactly as found.
+                row[f"{name}_cert"] = (f"Q=[[{Q[0,0]!r},{Q[0,1]!r}],[{Q[1,0]!r},{Q[1,1]!r}]] "
+                                       f"w=[{w[0]!r},{w[1]!r}] c={c!r}")
         # Winner on the best value of each family.
         def val(name):
             x = row[f"{name}_{'entry_ms' if objective == 'entry' else 'area'}{sfx}"]

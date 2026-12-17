@@ -172,5 +172,16 @@ class TestImportedEquilibrium(unittest.TestCase):
             ni.solve_radial_equilibrium(net)
 
 
+class DecimalInputsAreExact(unittest.TestCase):
+    """A JSON decimal must not be rounded to a nearby small fraction (audit finding)."""
+
+    def test_float_kept_as_written(self):
+        from fractions import Fraction
+        self.assertEqual(pv.to_frac(0.399999), Fraction(399999, 1000000))
+        self.assertEqual(pv.to_frac(0.4), Fraction(2, 5))
+        self.assertEqual(pv.to_frac("0.399999"), Fraction(399999, 1000000))
+        self.assertEqual(pv.to_frac("3/10"), Fraction(3, 10))
+
+
 if __name__ == "__main__":
     unittest.main()
