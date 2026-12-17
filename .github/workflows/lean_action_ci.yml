@@ -38,6 +38,12 @@ jobs:
           python3 scripts/projective_verify.py --matpower examples/case9_radial.m --emit-lean Case9RadialAutoCert.lean | tee gen.log
           git diff --stat -- Case9RadialAutoCert.lean || true
 
+      - name: Regenerate the robust-box certificate so lake build compiles the pipeline's current output
+        run: |
+          set -o pipefail
+          python3 scripts/projective_verify.py examples/gfm_lossy_valid.json --robust-box 9/5,11/5,19/20,21/20 --emit-lean RobustBoxSineCert.lean | tee robust_gen.log
+          git diff --stat -- RobustBoxSineCert.lean || true
+
       - name: Fetch Mathlib cache, build Lean 4 proofs, and enforce axiom audit
         run: |
           # Without pipefail the step takes tee's exit code, so a failed build passes.
@@ -77,6 +83,9 @@ jobs:
               "DroopMicrogrid.AutoChordalCert_case9_radial.phi_net_le_neg_decay",
               "DroopMicrogrid.AutoChordalCert_case9_radial.vdot_net_le_neg_decay",
               "DroopMicrogrid.AutoChordalCert_case9_radial.auto_net_roa_theorem",
+              "DroopMicrogrid.RobustBoxSineCert.phi_box_decay",
+              "DroopMicrogrid.RobustBoxSineCert.V_net_hasDerivAt",
+              "DroopMicrogrid.RobustBoxSineCert.robust_box_roa_theorem",
           ]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for thm in expected:
@@ -108,8 +117,11 @@ jobs:
               sys.exit("ERROR: JSON-emitted certificate failed to compile cleanly")
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           found = re.findall(r"depends on axioms: \[([^\]]*)\]", log)
-          if len(found) < 2:
+          if len(found) < 5:
               sys.exit("ERROR: missing #print axioms output in JSON-emitted certificate")
+          for name in ("phi_le_neg_decay", "V_net_hasDerivAt", "auto_json_roa_theorem"):
+              if f".{name}' depends on axioms" not in log:
+                  sys.exit(f"ERROR: JSON-emitted certificate lacks {name}")
           for grp in found:
               ax = {a.strip() for a in grp.split(",") if a.strip()}
               if not ax.issubset(allowed):
