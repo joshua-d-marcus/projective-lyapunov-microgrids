@@ -40,10 +40,17 @@ except ImportError:
 def to_frac(val, max_denom=10000):
     if isinstance(val, Fraction):
         return val
+    if isinstance(val, bool):
+        raise ValueError(f"Invalid specification: expected a number, got {val!r}")
     if isinstance(val, int):
         return Fraction(val, 1)
     if isinstance(val, str):
-        return Fraction(val)
+        try:
+            return Fraction(val)
+        except (ValueError, ZeroDivisionError):
+            raise ValueError(f"Invalid specification: '{val}' is not a finite rational number")
+    if not math.isfinite(float(val)):
+        raise ValueError(f"Invalid specification: {val!r} is not finite")
     return Fraction(float(val)).limit_denominator(max_denom)
 
 
@@ -142,11 +149,63 @@ class MicrogridSpec:
         self.w = [to_frac(v) for v in cert["w"]]
         self.c = to_frac(cert["c"])
 
+        self._validate()
+
         # Float caches
         self.Q_np = np.array([[float(v) for v in row] for row in self.Q], dtype=float)
         self.w_np = np.array([float(v) for v in self.w], dtype=float)
         self.c_f = float(self.c)
         self.u_star_np = np.array([float(v) for v in self.u_star], dtype=float)
+
+    def _validate(self):
+        """Reject malformed certificates and parameters before any check runs.
+
+        The S-lemma stage reads Q through an LDL^T factorization (lower triangle)
+        and an explicit inverse (whole matrix), while V uses e^T Q e (symmetric
+        part). Those agree only for symmetric Q, so anything else is refused.
+        """
+        def bad(msg):
+            raise ValueError(f"Invalid specification: {msg}")
+
+        if self.model not in ("second_order_gfm", "first_order_droop"):
+            bad(f"unsupported model '{self.model}'")
+        d = self.d
+        if d < 1:
+            bad("equilibrium must have at least one coordinate")
+        if self.model == "second_order_gfm" and d != 2:
+            bad(f"model second_order_gfm needs d = 2, got d = {d}")
+        if len(self.Q) != d or any(len(row) != d for row in self.Q):
+            bad(f"certificate Q must be {d}x{d}")
+        for i in range(d):
+            for j in range(i + 1, d):
+                if self.Q[i][j] != self.Q[j][i]:
+                    bad(f"certificate Q must be symmetric (Q[{i}][{j}] = {self.Q[i][j]} != Q[{j}][{i}] = {self.Q[j][i]})")
+        if len(self.w) != d:
+            bad(f"certificate w must have length {d}, got {len(self.w)}")
+        if self.c <= 0:
+            bad("certificate c must be > 0")
+        if self.gamma_max <= 0:
+            bad("gamma_max must be > 0")
+        if len(self.D_damp) != d or any(v <= 0 for v in self.D_damp):
+            bad(f"D must list {d} positive damping values")
+        if len(self.M_inertia) != d or any(v <= 0 for v in self.M_inertia):
+            bad(f"M must list {d} positive inertia values")
+        if self.B <= 0:
+            bad("B must be > 0")
+        for a, _b, fname in self.faces:
+            if len(a) != d:
+                bad(f"safety face '{fname}' must have {d} coefficients")
+            if all(v == 0 for v in a):
+                bad(f"safety face '{fname}' has a zero normal vector")
+        if self.model == "first_order_droop":
+            if not self.edges:
+                bad("first_order_droop needs a non-empty edge list")
+            for edge in self.edges:
+                if len(edge) != 4:
+                    bad(f"edge {edge} must be [i, j, B_ij, G_ij]")
+                i, j = int(edge[0]), int(edge[1])
+                if not (0 <= i <= d and 0 <= j <= d) or i == j:
+                    bad(f"edge {edge} has invalid bus indices for d = {d}")
 
     def f_eval(self, e: np.ndarray) -> np.ndarray:
         """Evaluate shifted vector field f(e) at e = x - x*."""
@@ -774,7 +833,11 @@ def main():
     with open(args.spec_json) as f:
         data = json.load(f)
 
-    spec = MicrogridSpec(data)
+    try:
+        spec = MicrogridSpec(data)
+    except (ValueError, KeyError, TypeError) as exc:
+        print(f"[FAIL — INPUT] {exc}")
+        sys.exit(5)
     print(f"=== Projective Rational Lyapunov Verifier: {spec.name} (d={spec.d}, model={spec.model}) ===")
 
     # Stage 1: Exact Rational S-Lemma
