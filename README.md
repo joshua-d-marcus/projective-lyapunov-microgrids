@@ -77,8 +77,8 @@ python3 scripts/projective_verify.py examples/gfm_lossy_valid.json --emit-lean /
 python3 scripts/projective_verify.py examples/gfm_invalid_counterexample.json   # S-lemma counterexample
 python3 scripts/projective_verify.py examples/gfm_invalid_lie.json              # Lie-derivative counterexample
 
-# MATPOWER import + chordal-sparse SOS + Lean emitter (regenerates the module built by lake)
-python3 scripts/projective_verify.py --matpower examples/case9_radial.m --emit-lean Case9RadialAutoCert.lean
+# Explicit reproduction of the normalized, decoupled approximation only
+python3 scripts/projective_verify.py --matpower examples/case9_radial.m --network-model decoupled --emit-lean Case9RadialAutoCert.lean
 
 # Regression tests for the pipeline (input validation, derivative numerator, imported equilibrium)
 python3 -m unittest discover -s tests -v
@@ -89,6 +89,15 @@ python3 scripts/projective_cbf_sim.py   # latency figures are machine-dependent
 python3 scripts/n_minus_1_cct.py
 python3 scripts/n_minus_1_comparison.py  # analytic same-mode generation-trip comparison
 ```
+
+**Network model selection.** A MATPOWER or PyPSA request without an explicit
+model, or with `--network-model coupled`, stops before synthesis. The current
+emitter cannot certify shared-bus dynamics. To reproduce the simplified
+experiment, pass `--network-model decoupled`. Direct Python callers must
+supply the keyword `model="decoupled"` to both `synthesize_chordal_network`
+and `emit_lean_chordal`. The approximation ignores generator and line limits.
+PyPSA import also ignores loads and assumes per-unit branch impedances.
+See [the refusal tests](tests/test_feeder_import.py).
 
 A falsification pass that finds no counterexample is not a proof; only the emitted Lean file, once it compiles, is a check.
 

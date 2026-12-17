@@ -3,6 +3,15 @@
 This is the scope index for the [benchmark table](README.md#benchmarks--modules).
 The table records module and theorem names for individual instances.
 
+## Network import policy
+
+`scripts/projective_verify.py` and `scripts/network_import.py` refuse coupled
+certification. The explicit decoupled option reproduces the normalized
+branch model. See `tests/test_feeder_import.py` for the rejection and emission
+checks. This path performs no operational feasibility certification.
+
+## Result index
+
 | Claim | Evidence | Scope |
 |---|---|---|
 | Forward invariance and convergence for the specified smooth benchmark fields | `benchmark1_roa_theorem` through `benchmark5_roa_theorem` in TrajectoryStability.lean, `benchmark7_9bus_roa_theorem` in NineBusSparseSOS.lean, existence statements in SolutionExistence.lean | Each result concerns its stated ODE, initial region and hypotheses. |
