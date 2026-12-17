@@ -431,7 +431,7 @@ set_option maxHeartbeats 2400000 in
 theorem coupled_pqvf_roa_theorem
     (φ : ℝ → ℝ × ℝ × ℝ)
     (h_cont : Continuous φ)
-    (h_ode : ∀ t, 0 ≤ t →
+    (h_ode : ∀ t, 0 ≤ t → inOmegaPQVf (φ t).1 (φ t).2.1 (φ t).2.2 →
       HasDerivAt (fun s => (φ s).1) (f_z (φ t).1 (φ t).2.1 (φ t).2.2) t ∧
       HasDerivAt (fun s => (φ s).2.1) (f_om (φ t).1 (φ t).2.1 (φ t).2.2) t ∧
       HasDerivAt (fun s => (φ s).2.2) (f_v (φ t).1 (φ t).2.1 (φ t).2.2) t)
@@ -529,10 +529,11 @@ theorem coupled_pqvf_roa_theorem
     unfold V_pqvf
     rw [le_div_iff₀ hL_pos]
     nlinarith [sq_nonneg p.1, sq_nonneg p.2.1, sq_nonneg p.2.2]
-  have h_chain : ∀ t, 0 ≤ t → 0 < L_pqvf (φ t).1 (φ t).2.1 (φ t).2.2 →
+  have h_chain : ∀ t, 0 ≤ t → inOmegaPQVf (φ t).1 (φ t).2.1 (φ t).2.2 →
       HasDerivAt (fun s => V_pqvf (φ s).1 (φ s).2.1 (φ s).2.2) (Vdot_pqvf (φ t).1 (φ t).2.1 (φ t).2.2) t := by
-    intro t ht hL
-    have ho := h_ode t ht
+    intro t ht hΩ
+    have hL := ((h_iff (φ t)).mp hΩ).1
+    have ho := h_ode t ht hΩ
     exact pqvf_hasDerivAt_comp hL ho.1 ho.2.1 ho.2.2
   have h_inv : ∀ t, 0 ≤ t → inOmegaPQVf (φ t).1 (φ t).2.1 (φ t).2.2 :=
     forward_invariant_metric (by unfold cPQVf; norm_num) h_closed h_iff h_L_cont h_V_cont

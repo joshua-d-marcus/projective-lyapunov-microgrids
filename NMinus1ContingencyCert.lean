@@ -319,7 +319,7 @@ private lemma n1_hasDerivAt_comp (b01 b02 b12 : ℝ) {φ : ℝ → ℝ × ℝ} {
 theorem n_minus_1_simultaneous_roa_theorem (m : ContingencyMode)
     (φ : ℝ → ℝ × ℝ)
     (h_cont : Continuous φ)
-    (h_ode : ∀ t, 0 ≤ t →
+    (h_ode : ∀ t, 0 ≤ t → inOmegaN1 (φ t).1 (φ t).2 →
       HasDerivAt (fun s => (φ s).1) (f1_mode (modeCoeffs m).1 (modeCoeffs m).2.2 (φ t).1 (φ t).2) t ∧
       HasDerivAt (fun s => (φ s).2) (f2_mode (modeCoeffs m).2.1 (modeCoeffs m).2.2 (φ t).1 (φ t).2) t)
     (h0 : inOmegaN1 (φ 0).1 (φ 0).2) :
@@ -394,10 +394,11 @@ theorem n_minus_1_simultaneous_roa_theorem (m : ContingencyMode)
       · rw [max_eq_left h, sq_abs]; linarith [sq_nonneg p.2]
     unfold V_n1 N_n1; rw [le_div_iff₀ hL_pos]
     nlinarith [sq_nonneg p.1, sq_nonneg p.2]
-  have h_chain : ∀ t, 0 ≤ t → 0 < L_n1 (φ t).1 (φ t).2 →
+  have h_chain : ∀ t, 0 ≤ t → inOmegaN1 (φ t).1 (φ t).2 →
       HasDerivAt (fun s => V_n1 (φ s).1 (φ s).2) (Phi_mode b01 b02 b12 (φ t).1 (φ t).2 / (L_n1 (φ t).1 (φ t).2) ^ 2) t := by
-    intro t ht hL
-    have ho := h_ode t ht
+    intro t ht hΩ
+    have hL := ((h_iff (φ t)).mp hΩ).1
+    have ho := h_ode t ht hΩ
     exact n1_hasDerivAt_comp b01 b02 b12 hL ho.1 ho.2
   have h_inv : ∀ t, 0 ≤ t → inOmegaN1 (φ t).1 (φ t).2 :=
     forward_invariant_metric (by unfold cN1; norm_num) h_closed h_iff h_L_cont h_V_cont

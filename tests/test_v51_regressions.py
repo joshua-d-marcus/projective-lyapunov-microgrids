@@ -138,7 +138,8 @@ class TestEmittedDerivative(unittest.TestCase):
             ni.emit_lean_chordal(self.net, self.synth, out)
             src = open(out, encoding="utf-8").read()
         code = re.sub(r"/-.*?-/", "", src, flags=re.DOTALL)
-        for name in ("V_net_hasDerivAt", "phi_net_le_neg_decay", "vdot_net_le_neg_decay", "auto_net_roa_theorem"):
+        for name in ("V_net_hasDerivAt", "phi_net_le_neg_decay", "vdot_net_le_neg_decay", "auto_net_roa_theorem",
+                     "auto_net_solution_exists"):
             self.assertIn(f"theorem {name}", src)
         self.assertIn("Ndot_net e * L_net e - N_net e * Ldot_net e", src)
         self.assertIsNone(re.search(r"\bsorry\b", code))

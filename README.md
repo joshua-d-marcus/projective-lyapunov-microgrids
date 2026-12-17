@@ -6,7 +6,7 @@
 
 Machine-checked **Lean 4 / Mathlib4 (`v4.16.0`)** formalization of projective rational Lyapunov functions $V(x) = \frac{\Delta x^\top Q \Delta x}{1 - w^\top \Delta x}$ certifying regions of attraction (RoA) inside safe polytopes for droop-controlled and grid-forming (GFM) inverter models, accompanying the preprint [`paper/marcus_2026_projective_lyapunov_microgrids.pdf`](paper/marcus_2026_projective_lyapunov_microgrids.pdf) (LaTeX source in [`paper/`](paper/)).
 
-All 26 Lean modules build with **zero `sorry`, zero `native_decide`**, and every audited theorem depends only on `[propext, Classical.choice, Quot.sound]`.
+All 28 Lean modules build with **zero `sorry`, zero `native_decide`**, and every audited theorem depends only on `[propext, Classical.choice, Quot.sound]`.
 
 Repository: <https://github.com/joshua-d-marcus/projective-lyapunov-microgrids>
 
@@ -20,7 +20,7 @@ Repository: <https://github.com/joshua-d-marcus/projective-lyapunov-microgrids>
 - **Trajectory theorems** (`TrajectoryStability.lean` and the `*_roa_theorem`s in the extension modules): for **any given** continuous $\varphi$ that satisfies the ODE (`HasDerivAt`) for $t \ge 0$ with $\varphi(0) \in \Omega_c$, Lean proves $\varphi(t) \in \Omega_c \subseteq \mathcal{S}$ for all $t \ge 0$ and $\varphi(t) \to x^*$.
 
 **Outside Lean 4:**
-- Existence and uniqueness of ODE solutions. The trajectory theorems take a solution as a hypothesis; they do not construct one. For the hybrid current-limited model (Benchmark 6), Lean checks convex-hull decay and a trajectory theorem with an admissible selector and two-sided component derivatives at every nonnegative time. Ordinary absolutely continuous Filippov paths need not meet that hypothesis at a switch. The paper gives a separate analytical almost-everywhere argument; the exported Lean theorem states invariance and convergence, not a rate.
+- Uniqueness of ODE solutions, and existence for the non-smooth cases. For the smooth models (Benchmarks 1–5 and 7, the coupled P–Q–V model, each N-1 mode, and the auto-generated certificates) Lean proves existence: from every point of $\Omega_c$ there is a solution for $t \ge 0$ that stays in $\Omega_c$ and converges (`SolutionExistence.lean`, `*_solution_exists` in the generated files; Picard–Lindelöf for the field composed with a box clamp, in `TrajectoryExistence.lean`). The trajectory theorems only need the ODE at times the path is in $\Omega_c$. For the hybrid current-limited model (Benchmark 6), Lean checks convex-hull decay and a trajectory theorem with an admissible selector and two-sided component derivatives at every nonnegative time. Ordinary absolutely continuous Filippov paths need not meet that hypothesis at a switch. The paper gives a separate analytical almost-everywhere argument; the exported Lean theorem states invariance and convergence, not a rate.
 - All areas, volumes and percentages of $\mathcal{S}$, the quadratic-ceiling values, the "true RoA" figures (RK4 simulation on a grid), critical clearing times, and CBF latency figures. These come from Python scripts or from the paper, not from Lean.
 - The degree-4 SOS comparison baselines in the paper. The "globally optimized" degree-4 baseline is a multi-seed differential-evolution search, so it is a heuristic best found, not a certified optimum. The script that produced it is not in this repository.
 - The area ceilings of paper Corollary 3.2 (the inscribed-ellipse factor $\pi/4$). The general-dimension inclusion of paper Theorem 3.1 is proved in Lean (`QuadraticCeiling.quad_obstruction`, any $d$ and any number of faces), alongside the benchmark-specific inclusions (`symmetrized_obstruction`, `symmetrized_obstruction_2nd`).
@@ -49,8 +49,9 @@ Areas, ratios and percentages below are computed outside Lean (see the paper and
 | Ext. `RobustBoxSineCert.lean` | 2 | ±10% damping × ±5% susceptance box, sine/cosine model | — | — | four vertex degree-6 Putinar SOS + affine interpolation | `robust_box_roa_theorem` |
 | Ext. `ProjectiveCBF.lean` | — | closed-form CBF projection | — | — | generic lemmas (see trust boundary) | none |
 | Ext. `ProjectiveCBFInverter.lean` | 2 | CBF filter on the simulated inverter model, safe box $\lvert u\rvert, \lvert\omega\rvert \le 1.2$ | — | — | S-lemma box containment + filter margin | `cbf_inverter_safe` |
+| Ext. `SolutionExistence.lean` | 2–8 | Benchmarks 1–5, 7, coupled P–Q–V, each N-1 mode | — | — | Picard–Lindelöf on the box-clamped field (`TrajectoryExistence.lean`) | `benchmark1_solution_exists` … `n_minus_1_solution_exists` |
 
-Supporting modules: `Spec.lean`, `SinBounds.lean`, `CosBounds.lean`, `CertTree.lean`, `CertTree2ndOrder.lean`, `CertTreeLossy.lean`, `SOSReflect.lean`, `SparseSOSReflect.lean`, `FiveBusSOSData.lean`, `ThreeMachineSOSData.lean`, `TrajectoryStability.lean`.
+Supporting modules: `Spec.lean`, `SinBounds.lean`, `CosBounds.lean`, `CertTree.lean`, `CertTree2ndOrder.lean`, `CertTreeLossy.lean`, `SOSReflect.lean`, `SparseSOSReflect.lean`, `FiveBusSOSData.lean`, `ThreeMachineSOSData.lean`, `TrajectoryStability.lean`, `TrajectoryExistence.lean`.
 
 ## Reproducing the Verification
 

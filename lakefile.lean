@@ -73,3 +73,9 @@ lean_lib ProjectiveCBFInverter
 
 @[default_target]
 lean_lib QuadraticCeiling
+
+@[default_target]
+lean_lib TrajectoryExistence
+
+@[default_target]
+lean_lib SolutionExistence

@@ -91,6 +91,18 @@ jobs:
               "DroopMicrogrid.ProjectiveCBFInverter.cbf_inverter_safe",
               "DroopMicrogrid.QuadraticCeiling.symSet_eq",
               "DroopMicrogrid.QuadraticCeiling.quad_obstruction",
+              "DroopMicrogrid.TrajectoryExistence.exists_global_solution",
+              "DroopMicrogrid.TrajectoryExistence.exists_solution_in_omega",
+              "DroopMicrogrid.SolutionExistence.benchmark1_solution_exists",
+              "DroopMicrogrid.SolutionExistence.benchmark2_solution_exists",
+              "DroopMicrogrid.SolutionExistence.benchmark3_solution_exists",
+              "DroopMicrogrid.SolutionExistence.benchmark4_solution_exists",
+              "DroopMicrogrid.SolutionExistence.benchmark5_solution_exists",
+              "DroopMicrogrid.SolutionExistence.benchmark7_solution_exists",
+              "DroopMicrogrid.SolutionExistence.coupled_pqvf_solution_exists",
+              "DroopMicrogrid.SolutionExistence.n_minus_1_solution_exists",
+              "DroopMicrogrid.AutoChordalCert_case9_radial.auto_net_solution_exists",
+              "DroopMicrogrid.RobustBoxSineCert.robust_box_solution_exists",
           ]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for thm in expected:
@@ -124,7 +136,7 @@ jobs:
           found = re.findall(r"depends on axioms: \[([^\]]*)\]", log)
           if len(found) < 5:
               sys.exit("ERROR: missing #print axioms output in JSON-emitted certificate")
-          for name in ("phi_le_neg_decay", "V_net_hasDerivAt", "auto_json_roa_theorem"):
+          for name in ("phi_le_neg_decay", "V_net_hasDerivAt", "auto_json_roa_theorem", "auto_json_solution_exists"):
               if f".{name}' depends on axioms" not in log:
                   sys.exit(f"ERROR: JSON-emitted certificate lacks {name}")
           for grp in found:

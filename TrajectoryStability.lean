@@ -45,7 +45,7 @@ theorem forward_invariant_metric
     (h_lie_neg : ∀ p, inOmega p → p ≠ x_eq → Vdot p < 0)
     (φ : ℝ → X)
     (h_cont : Continuous φ)
-    (h_chain : ∀ t, 0 ≤ t → 0 < L (φ t) → HasDerivAt (fun s => V (φ s)) (Vdot (φ t)) t)
+    (h_chain : ∀ t, 0 ≤ t → inOmega (φ t) → HasDerivAt (fun s => V (φ s)) (Vdot (φ t)) t)
     (h0 : inOmega (φ 0)) :
     ∀ t : ℝ, 0 ≤ t → inOmega (φ t) := by
   by_contra h_not
@@ -102,7 +102,7 @@ theorem forward_invariant_metric
     · have hne : φ T ≠ x_eq := by
         intro heq; rw [heq, h_eq_zero] at hVT_eq; linarith
       have hderiv_neg : Vdot (φ T) < 0 := h_lie_neg (φ T) hT_in hne
-      have hderiv := h_chain T hT_nonneg hLT_pos
+      have hderiv := h_chain T hT_nonneg hT_in
       have h_slope := hderiv.tendsto_slope_zero_right
       have h_neg_slope : ∀ᶠ h in 𝓝[>] (0 : ℝ),
           h⁻¹ * (V (φ (T + h)) - V (φ T)) < 0 :=
@@ -153,12 +153,12 @@ theorem asymptotic_convergence_metric
     (h_lie_neg : ∀ p, inOmega p → p ≠ x_eq → Vdot p < 0)
     (φ : ℝ → X)
     (h_inv : ∀ t, 0 ≤ t → inOmega (φ t))
-    (h_chain : ∀ t, 0 ≤ t → 0 < L (φ t) → HasDerivAt (fun s => V (φ s)) (Vdot (φ t)) t) :
+    (h_chain : ∀ t, 0 ≤ t → inOmega (φ t) → HasDerivAt (fun s => V (φ s)) (Vdot (φ t)) t) :
     Tendsto φ atTop (nhds x_eq) := by
   let g : ℝ → ℝ := fun t => V (φ t)
   have hg_nonneg : ∀ t, 0 ≤ t → 0 ≤ g t := fun t ht => h_V_nonneg (φ t) (h_inv t ht)
   have hg_deriv : ∀ t, 0 ≤ t → HasDerivAt g (Vdot (φ t)) t :=
-    fun t ht => h_chain t ht ((h_iff (φ t)).mp (h_inv t ht)).1
+    fun t ht => h_chain t ht (h_inv t ht)
   have hg_cont : ContinuousOn g (Set.Ici 0) :=
     fun t ht => (hg_deriv t ht).continuousAt.continuousWithinAt
   have hg_anti : AntitoneOn g (Set.Ici 0) := by
@@ -264,7 +264,7 @@ theorem forward_invariant_of_strict_decay
     (h_lie_neg : ∀ p, inOmega p → p ≠ x_eq → Vdot p < 0)
     (φ : ℝ → ℝ × ℝ)
     (h_cont : Continuous φ)
-    (h_chain : ∀ t, 0 ≤ t → 0 < L (φ t) → HasDerivAt (fun s => V (φ s)) (Vdot (φ t)) t)
+    (h_chain : ∀ t, 0 ≤ t → inOmega (φ t) → HasDerivAt (fun s => V (φ s)) (Vdot (φ t)) t)
     (h0 : inOmega (φ 0)) :
     ∀ t : ℝ, 0 ≤ t → inOmega (φ t) := by
   by_contra h_not
@@ -321,7 +321,7 @@ theorem forward_invariant_of_strict_decay
     · have hne : φ T ≠ x_eq := by
         intro heq; rw [heq, h_eq_zero] at hVT_eq; linarith
       have hderiv_neg : Vdot (φ T) < 0 := h_lie_neg (φ T) hT_in hne
-      have hderiv := h_chain T hT_nonneg hLT_pos
+      have hderiv := h_chain T hT_nonneg hT_in
       have h_slope := hderiv.tendsto_slope_zero_right
       have h_neg_slope : ∀ᶠ h in 𝓝[>] (0 : ℝ),
           h⁻¹ * (V (φ (T + h)) - V (φ T)) < 0 :=
@@ -372,12 +372,12 @@ theorem asymptotic_convergence_of_strict_decay
     (h_lie_neg : ∀ p, inOmega p → p ≠ x_eq → Vdot p < 0)
     (φ : ℝ → ℝ × ℝ)
     (h_inv : ∀ t, 0 ≤ t → inOmega (φ t))
-    (h_chain : ∀ t, 0 ≤ t → 0 < L (φ t) → HasDerivAt (fun s => V (φ s)) (Vdot (φ t)) t) :
+    (h_chain : ∀ t, 0 ≤ t → inOmega (φ t) → HasDerivAt (fun s => V (φ s)) (Vdot (φ t)) t) :
     Tendsto φ atTop (nhds x_eq) := by
   let g : ℝ → ℝ := fun t => V (φ t)
   have hg_nonneg : ∀ t, 0 ≤ t → 0 ≤ g t := fun t ht => h_V_nonneg (φ t) (h_inv t ht)
   have hg_deriv : ∀ t, 0 ≤ t → HasDerivAt g (Vdot (φ t)) t :=
-    fun t ht => h_chain t ht ((h_iff (φ t)).mp (h_inv t ht)).1
+    fun t ht => h_chain t ht (h_inv t ht)
   have hg_cont : ContinuousOn g (Set.Ici 0) :=
     fun t ht => (hg_deriv t ht).continuousAt.continuousWithinAt
   have hg_anti : AntitoneOn g (Set.Ici 0) := by
@@ -577,8 +577,8 @@ private lemma bench1_Vdp_cont :
 theorem benchmark1_roa_theorem
     (φ : ℝ → ℝ × ℝ)
     (h_cont : Continuous φ)
-    (h_ode1 : ∀ t, 0 ≤ t → HasDerivAt (fun s => (φ s).1) (f1 benchmarkParams (φ t).1 (φ t).2) t)
-    (h_ode2 : ∀ t, 0 ≤ t → HasDerivAt (fun s => (φ s).2) (f2 benchmarkParams (φ t).1 (φ t).2) t)
+    (h_ode1 : ∀ t, 0 ≤ t → inOmega (φ t).1 (φ t).2 → HasDerivAt (fun s => (φ s).1) (f1 benchmarkParams (φ t).1 (φ t).2) t)
+    (h_ode2 : ∀ t, 0 ≤ t → inOmega (φ t).1 (φ t).2 → HasDerivAt (fun s => (φ s).2) (f2 benchmarkParams (φ t).1 (φ t).2) t)
     (h0 : inOmega (φ 0).1 (φ 0).2) :
     (∀ t, 0 ≤ t → inOmega (φ t).1 (φ t).2 ∧ inSafePolytope benchmarkParams (φ t).1 (φ t).2) ∧
     Tendsto φ atTop (nhds (u1s, u2s)) := by
@@ -591,11 +591,11 @@ theorem benchmark1_roa_theorem
     rw [lie_eq_vdotNum_div]
     have hL : (0 : ℝ) < denomL p.1 p.2 := ((omega_iff_sublevel p.1 p.2).mp hp).1
     exact div_neg_of_neg_of_pos (lie_deriv_neg hp hne') (sq_pos_of_pos hL)
-  have h_chain : ∀ t, 0 ≤ t → 0 < denomL (φ t).1 (φ t).2 →
+  have h_chain : ∀ t, 0 ≤ t → inOmega (φ t).1 (φ t).2 →
       HasDerivAt (fun s => V_proj (φ s).1 (φ s).2)
         (dVdu1 (φ t).1 (φ t).2 * f1 benchmarkParams (φ t).1 (φ t).2 +
          dVdu2 (φ t).1 (φ t).2 * f2 benchmarkParams (φ t).1 (φ t).2) t :=
-    fun t ht hL => bench1_hasDerivAt_comp hL (h_ode1 t ht) (h_ode2 t ht)
+    fun t ht hΩ => bench1_hasDerivAt_comp ((omega_iff_sublevel _ _).mp hΩ).1 (h_ode1 t ht hΩ) (h_ode2 t ht hΩ)
   have h_inv : ∀ t, 0 ≤ t → inOmega (φ t).1 (φ t).2 :=
     forward_invariant_of_strict_decay
       (V := fun p => V_proj p.1 p.2)
@@ -728,8 +728,8 @@ private lemma bench2_Vdp_cont :
 theorem benchmark2_roa_theorem
     (φ : ℝ → ℝ × ℝ)
     (h_cont : Continuous φ)
-    (h_ode1 : ∀ t, 0 ≤ t → HasDerivAt (fun s => (φ s).1) (f1_2nd (φ t).1 (φ t).2) t)
-    (h_ode2 : ∀ t, 0 ≤ t → HasDerivAt (fun s => (φ s).2) (f2_2nd (φ t).1 (φ t).2) t)
+    (h_ode1 : ∀ t, 0 ≤ t → inOmega2 (φ t).1 (φ t).2 → HasDerivAt (fun s => (φ s).1) (f1_2nd (φ t).1 (φ t).2) t)
+    (h_ode2 : ∀ t, 0 ≤ t → inOmega2 (φ t).1 (φ t).2 → HasDerivAt (fun s => (φ s).2) (f2_2nd (φ t).1 (φ t).2) t)
     (h0 : inOmega2 (φ 0).1 (φ 0).2) :
     (∀ t, 0 ≤ t → inOmega2 (φ t).1 (φ t).2 ∧ inSafeBox2 (φ t).1 (φ t).2) ∧
     Tendsto φ atTop (nhds (ds, 0)) := by
@@ -742,11 +742,11 @@ theorem benchmark2_roa_theorem
     rw [lie2_eq_vdotNum_div]
     have hL : (0 : ℝ) < denomL2 p.1 p.2 := ((omega2_iff_sublevel p.1 p.2).mp hp).1
     exact div_neg_of_neg_of_pos (lie_deriv_neg_2nd hp hne') (sq_pos_of_pos hL)
-  have h_chain : ∀ t, 0 ≤ t → 0 < denomL2 (φ t).1 (φ t).2 →
+  have h_chain : ∀ t, 0 ≤ t → inOmega2 (φ t).1 (φ t).2 →
       HasDerivAt (fun s => V2 (φ s).1 (φ s).2)
         (dV2d1 (φ t).1 (φ t).2 * f1_2nd (φ t).1 (φ t).2 +
          dV2d2 (φ t).1 (φ t).2 * f2_2nd (φ t).1 (φ t).2) t :=
-    fun t ht hL => bench2_hasDerivAt_comp hL (h_ode1 t ht) (h_ode2 t ht)
+    fun t ht hΩ => bench2_hasDerivAt_comp ((omega2_iff_sublevel _ _).mp hΩ).1 (h_ode1 t ht hΩ) (h_ode2 t ht hΩ)
   have h_inv : ∀ t, 0 ≤ t → inOmega2 (φ t).1 (φ t).2 :=
     forward_invariant_of_strict_decay
       (V := fun p => V2 p.1 p.2)
@@ -876,8 +876,8 @@ private lemma bench3_Vdp_cont :
 theorem benchmark3_roa_theorem
     (φ : ℝ → ℝ × ℝ)
     (h_cont : Continuous φ)
-    (h_ode1 : ∀ t, 0 ≤ t → HasDerivAt (fun s => (φ s).1) (f1_lossy (φ t).1 (φ t).2) t)
-    (h_ode2 : ∀ t, 0 ≤ t → HasDerivAt (fun s => (φ s).2) (f2_lossy (φ t).1 (φ t).2) t)
+    (h_ode1 : ∀ t, 0 ≤ t → inOmega3 (φ t).1 (φ t).2 → HasDerivAt (fun s => (φ s).1) (f1_lossy (φ t).1 (φ t).2) t)
+    (h_ode2 : ∀ t, 0 ≤ t → inOmega3 (φ t).1 (φ t).2 → HasDerivAt (fun s => (φ s).2) (f2_lossy (φ t).1 (φ t).2) t)
     (h0 : inOmega3 (φ 0).1 (φ 0).2) :
     (∀ t, 0 ≤ t → inOmega3 (φ t).1 (φ t).2 ∧ inSafe3 (φ t).1 (φ t).2) ∧
     Tendsto φ atTop (nhds (u1s, u2s)) := by
@@ -890,11 +890,11 @@ theorem benchmark3_roa_theorem
     rw [lie3_eq_vdotNum_div]
     have hL : (0 : ℝ) < denomL3 p.1 p.2 := ((omega3_iff_sublevel p.1 p.2).mp hp).1
     exact div_neg_of_neg_of_pos (lie_deriv_neg_lossy hp hne') (sq_pos_of_pos hL)
-  have h_chain : ∀ t, 0 ≤ t → 0 < denomL3 (φ t).1 (φ t).2 →
+  have h_chain : ∀ t, 0 ≤ t → inOmega3 (φ t).1 (φ t).2 →
       HasDerivAt (fun s => V3 (φ s).1 (φ s).2)
         (dV3du1 (φ t).1 (φ t).2 * f1_lossy (φ t).1 (φ t).2 +
          dV3du2 (φ t).1 (φ t).2 * f2_lossy (φ t).1 (φ t).2) t :=
-    fun t ht hL => bench3_hasDerivAt_comp hL (h_ode1 t ht) (h_ode2 t ht)
+    fun t ht hΩ => bench3_hasDerivAt_comp ((omega3_iff_sublevel _ _).mp hΩ).1 (h_ode1 t ht hΩ) (h_ode2 t ht hΩ)
   have h_inv : ∀ t, 0 ≤ t → inOmega3 (φ t).1 (φ t).2 :=
     forward_invariant_of_strict_decay
       (V := fun p => V3 p.1 p.2)
@@ -1090,10 +1090,14 @@ private lemma bench4_Vdot_cont :
 theorem benchmark4_roa_theorem
     (φ : ℝ → R4)
     (h_cont : Continuous φ)
-    (h_ode1 : ∀ t, 0 ≤ t → HasDerivAt (fun s => (φ s).1) (f4_1 (φ t).1 (φ t).2.1 (φ t).2.2.1 (φ t).2.2.2) t)
-    (h_ode2 : ∀ t, 0 ≤ t → HasDerivAt (fun s => (φ s).2.1) (f4_2 (φ t).1 (φ t).2.1 (φ t).2.2.1 (φ t).2.2.2) t)
-    (h_ode3 : ∀ t, 0 ≤ t → HasDerivAt (fun s => (φ s).2.2.1) (f4_3 (φ t).1 (φ t).2.1 (φ t).2.2.1 (φ t).2.2.2) t)
-    (h_ode4 : ∀ t, 0 ≤ t → HasDerivAt (fun s => (φ s).2.2.2) (f4_4 (φ t).1 (φ t).2.1 (φ t).2.2.1 (φ t).2.2.2) t)
+    (h_ode1 : ∀ t, 0 ≤ t → inOmega4 (φ t).1 (φ t).2.1 (φ t).2.2.1 (φ t).2.2.2 →
+      HasDerivAt (fun s => (φ s).1) (f4_1 (φ t).1 (φ t).2.1 (φ t).2.2.1 (φ t).2.2.2) t)
+    (h_ode2 : ∀ t, 0 ≤ t → inOmega4 (φ t).1 (φ t).2.1 (φ t).2.2.1 (φ t).2.2.2 →
+      HasDerivAt (fun s => (φ s).2.1) (f4_2 (φ t).1 (φ t).2.1 (φ t).2.2.1 (φ t).2.2.2) t)
+    (h_ode3 : ∀ t, 0 ≤ t → inOmega4 (φ t).1 (φ t).2.1 (φ t).2.2.1 (φ t).2.2.2 →
+      HasDerivAt (fun s => (φ s).2.2.1) (f4_3 (φ t).1 (φ t).2.1 (φ t).2.2.1 (φ t).2.2.2) t)
+    (h_ode4 : ∀ t, 0 ≤ t → inOmega4 (φ t).1 (φ t).2.1 (φ t).2.2.1 (φ t).2.2.2 →
+      HasDerivAt (fun s => (φ s).2.2.2) (f4_4 (φ t).1 (φ t).2.1 (φ t).2.2.1 (φ t).2.2.2) t)
     (h0 : inOmega4 (φ 0).1 (φ 0).2.1 (φ 0).2.2.1 (φ 0).2.2.2) :
     (∀ t, 0 ≤ t → inOmega4 (φ t).1 (φ t).2.1 (φ t).2.2.1 (φ t).2.2.2 ∧
                   inSafe4 (φ t).1 (φ t).2.1 (φ t).2.2.1 (φ t).2.2.2) ∧
@@ -1102,10 +1106,11 @@ theorem benchmark4_roa_theorem
   have h_lie : ∀ p : R4, inOmega4 p.1 p.2.1 p.2.2.1 p.2.2.2 → p ≠ uStar4Pt →
       Vdot4 p.1 p.2.1 p.2.2.1 p.2.2.2 < 0 := fun p hp hne =>
     lie_deriv_neg_5bus_sos p.1 p.2.1 p.2.2.1 p.2.2.2 hp hne
-  have h_chain : ∀ t, 0 ≤ t → 0 < L4 (φ t).1 (φ t).2.1 (φ t).2.2.1 (φ t).2.2.2 →
+  have h_chain : ∀ t, 0 ≤ t → inOmega4 (φ t).1 (φ t).2.1 (φ t).2.2.1 (φ t).2.2.2 →
       HasDerivAt (fun s => V4 (φ s).1 (φ s).2.1 (φ s).2.2.1 (φ s).2.2.2)
         (Vdot4 (φ t).1 (φ t).2.1 (φ t).2.2.1 (φ t).2.2.2) t :=
-    fun t ht hL => bench4_hasDerivAt_comp hL (h_ode1 t ht) (h_ode2 t ht) (h_ode3 t ht) (h_ode4 t ht)
+    fun t ht hΩ => bench4_hasDerivAt_comp ((omega4_iff_sublevel _ _ _ _).mp hΩ).1
+      (h_ode1 t ht hΩ) (h_ode2 t ht hΩ) (h_ode3 t ht hΩ) (h_ode4 t ht hΩ)
   have h_inv : ∀ t, 0 ≤ t → inOmega4 (φ t).1 (φ t).2.1 (φ t).2.2.1 (φ t).2.2.2 :=
     forward_invariant_metric
       (V := fun p : R4 => V4 p.1 p.2.1 p.2.2.1 p.2.2.2)
@@ -1298,10 +1303,14 @@ private lemma bench5_Vdot_cont :
 theorem benchmark5_roa_theorem
     (φ : ℝ → R4)
     (h_cont : Continuous φ)
-    (h_ode1 : ∀ t, 0 ≤ t → HasDerivAt (fun s => (φ s).1) (f5_1 (φ t).1 (φ t).2.1 (φ t).2.2.1 (φ t).2.2.2) t)
-    (h_ode2 : ∀ t, 0 ≤ t → HasDerivAt (fun s => (φ s).2.1) (f5_2 (φ t).1 (φ t).2.1 (φ t).2.2.1 (φ t).2.2.2) t)
-    (h_ode3 : ∀ t, 0 ≤ t → HasDerivAt (fun s => (φ s).2.2.1) (f5_3 (φ t).1 (φ t).2.1 (φ t).2.2.1 (φ t).2.2.2) t)
-    (h_ode4 : ∀ t, 0 ≤ t → HasDerivAt (fun s => (φ s).2.2.2) (f5_4 (φ t).1 (φ t).2.1 (φ t).2.2.1 (φ t).2.2.2) t)
+    (h_ode1 : ∀ t, 0 ≤ t → inOmega5 (φ t).1 (φ t).2.1 (φ t).2.2.1 (φ t).2.2.2 →
+      HasDerivAt (fun s => (φ s).1) (f5_1 (φ t).1 (φ t).2.1 (φ t).2.2.1 (φ t).2.2.2) t)
+    (h_ode2 : ∀ t, 0 ≤ t → inOmega5 (φ t).1 (φ t).2.1 (φ t).2.2.1 (φ t).2.2.2 →
+      HasDerivAt (fun s => (φ s).2.1) (f5_2 (φ t).1 (φ t).2.1 (φ t).2.2.1 (φ t).2.2.2) t)
+    (h_ode3 : ∀ t, 0 ≤ t → inOmega5 (φ t).1 (φ t).2.1 (φ t).2.2.1 (φ t).2.2.2 →
+      HasDerivAt (fun s => (φ s).2.2.1) (f5_3 (φ t).1 (φ t).2.1 (φ t).2.2.1 (φ t).2.2.2) t)
+    (h_ode4 : ∀ t, 0 ≤ t → inOmega5 (φ t).1 (φ t).2.1 (φ t).2.2.1 (φ t).2.2.2 →
+      HasDerivAt (fun s => (φ s).2.2.2) (f5_4 (φ t).1 (φ t).2.1 (φ t).2.2.1 (φ t).2.2.2) t)
     (h0 : inOmega5 (φ 0).1 (φ 0).2.1 (φ 0).2.2.1 (φ 0).2.2.2) :
     (∀ t, 0 ≤ t → inOmega5 (φ t).1 (φ t).2.1 (φ t).2.2.1 (φ t).2.2.2 ∧
                   inSafe5 (φ t).1 (φ t).2.1 (φ t).2.2.1 (φ t).2.2.2) ∧
@@ -1310,10 +1319,11 @@ theorem benchmark5_roa_theorem
   have h_lie : ∀ p : R4, inOmega5 p.1 p.2.1 p.2.2.1 p.2.2.2 → p ≠ uStar5Pt →
       Vdot5 p.1 p.2.1 p.2.2.1 p.2.2.2 < 0 := fun p hp hne =>
     lie_deriv_neg_3machine_sos p.1 p.2.1 p.2.2.1 p.2.2.2 hp hne
-  have h_chain : ∀ t, 0 ≤ t → 0 < L5 (φ t).1 (φ t).2.1 (φ t).2.2.1 (φ t).2.2.2 →
+  have h_chain : ∀ t, 0 ≤ t → inOmega5 (φ t).1 (φ t).2.1 (φ t).2.2.1 (φ t).2.2.2 →
       HasDerivAt (fun s => V5 (φ s).1 (φ s).2.1 (φ s).2.2.1 (φ s).2.2.2)
         (Vdot5 (φ t).1 (φ t).2.1 (φ t).2.2.1 (φ t).2.2.2) t :=
-    fun t ht hL => bench5_hasDerivAt_comp hL (h_ode1 t ht) (h_ode2 t ht) (h_ode3 t ht) (h_ode4 t ht)
+    fun t ht hΩ => bench5_hasDerivAt_comp ((omega5_iff_sublevel _ _ _ _).mp hΩ).1
+      (h_ode1 t ht hΩ) (h_ode2 t ht hΩ) (h_ode3 t ht hΩ) (h_ode4 t ht hΩ)
   have h_inv : ∀ t, 0 ≤ t → inOmega5 (φ t).1 (φ t).2.1 (φ t).2.2.1 (φ t).2.2.2 :=
     forward_invariant_metric
       (V := fun p : R4 => V5 p.1 p.2.1 p.2.2.1 p.2.2.2)
