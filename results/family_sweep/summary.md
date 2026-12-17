@@ -47,8 +47,8 @@ Every `quad_grid` and `proj_grid` certificate in the table was also
 re-checked by integrating each mode from 32 boundary points (V never exceeds
 c, the state stays in the safe region); all passed (`*_simcheck` columns).
 
-**These are numerical certificates. None of the swept certificates is
-Lean-checked.** The grid check is weaker than the Putinar SOS proofs in the
+**These are numerical certificates. None of the optimizer outputs is
+Lean-checked.** The separate fixed witness below is not an optimizer output. The grid check is weaker than the Putinar SOS proofs in the
 Lean modules. A failed or weak optimisation for one family is not evidence
 that no better certificate of that family exists: the projective search is a
 local Nelder-Mead search, and its values are lower bounds on what the family
@@ -64,6 +64,29 @@ machine precision. The model vector field matches
 certificates pass the grid check, and the paper quadratic also passes the
 sampled secant LMI (sampled slopes lie in [0.63, 1.08], inside the paper's
 [3/8, 11/10]).
+
+## Kernel-checked baseline family separation
+
+| Baseline comparison | Entry limit (ms) | Evidence |
+|---|---:|---|
+| Original projective instance | 98.09 | Existing Lean certificate |
+| Centered quadratic instance | 103.85 | Existing analytic certificate |
+| All safe equilibrium-centered quadratic sets | < 103.95 | Lean reflection bound |
+| New fixed projective witness | 131.71 (rounded) | Lean proves entry through 131.708; outside by 131.710 |
+| Optimized projective candidate | 252.44 | Grid + sampled simulations only |
+
+The fixed witness is `V = (x² + y²) / (1 - (160/231)x)` at level
+`17787/32000`. Its sublevel is a radius-`77/100` disk centered at
+`(-77/400, 0)`. The proof checks safety, the nonlinear edge sector, strict
+decay, forward invariance and asymptotic convergence in each of the four
+fixed post-fault modes with the same instantaneous redispatch assumption.
+It also proves that no safe centrally symmetric set contains the modeled
+clearing state at 131.708 ms. This separates equilibrium-centered quadratic
+sets, **not** shifted quadratic sets. The entry bound is not an operational
+clearing time or a bound for the other sweep parameters.
+
+Reproduce with `lake build NMinus1ProjectiveFamily`. The CI axiom audit also
+checks the decay, recovery, time bounds and strict separation.
 
 ## Table (entry limits in ms; areas in model units)
 

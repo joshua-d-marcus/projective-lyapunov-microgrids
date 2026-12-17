@@ -64,3 +64,6 @@ lean_lib NMinus1ContingencyCert
 
 @[default_target]
 lean_lib Case9RadialAutoCert
+
+@[default_target]
+lean_lib NMinus1ProjectiveFamily
