@@ -42,6 +42,22 @@ class TestManuscriptMutations(unittest.TestCase):
         result = pn.finalize([row], lines)[0]
         self.assertFalse(result["tex_found"])
 
+    def test_comments_extra_digits_and_negated_percentages(self):
+        for rid, old, new in (
+            ("b6_mode_gap", "differ by $1/20$", "differ by $1/200$ % differ by $1/20$"),
+            ("b2_vsq", "+117.65", "+117.659"),
+            ("t1_proj_vsos", r"$+36.0\%$", r"$-(+36.0\%)$"),
+        ):
+            with self.subTest(rid=rid):
+                row = self.rows[rid].copy()
+                lines = self.tex.copy()
+                index = row["tex_line"] - 1
+                self.assertIn(old, lines[index])
+                lines[index] = lines[index].replace(old, new)
+                result = pn.finalize([row], lines)[0]
+                self.assertFalse(result["tex_found"])
+                self.assertEqual(result["status"], "mismatched")
+
     def test_reversed_table_sign_with_nearby_decoy(self):
         row = self.rows["t1_proj_vsq"].copy()
         lines = self.tex.copy()

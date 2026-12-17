@@ -473,7 +473,8 @@ def locate_signed(lines, hint, literal, rid):
         return None
     line = lines[hint - 1]
     if not rid.startswith("t"):
-        return hint if literal in line else None
+        token = r"(?<![\d.+-])" + re.escape(literal) + r"(?!\d|\.\d)"
+        return hint if re.search(token, line) else None
 
     # Tables 1-4 put gains over quadratic in column 4 (sometimes bold).
     # SOS comparisons, Nagumo flows and master-table gains are in column 5.
@@ -487,8 +488,9 @@ def locate_signed(lines, hint, literal, rid):
         pct = literal + r"\%"
         return hint if cells[3].strip() in ("$" + pct + "$", r"$\mathbf{" + pct + "}$") else None
     # A ratio may precede the percentage in the master table.
-    suffix = r" > 0" if rid.endswith("_nagumo") else r"\\%"
-    values = re.findall(r"([+-]?\d+\.\d+)" + suffix, cells[4])
+    pattern = (r"([+-]?\d+\.\d+) > 0" if rid.endswith("_nagumo")
+               else r"\$([+-]?\d+\.\d+)\\%\$")
+    values = re.findall(pattern, cells[4])
     return hint if values == [literal] else None
 
 
@@ -993,6 +995,9 @@ def build_rows(logs=DEFAULT_LOGS, numeric=True):
 
 def finalize(rows, lines):
     """Locate each printed value in the tex and assign a status."""
+    # An unescaped % starts a TeX comment. Preserve \% and ignore a
+    # commented-out value even if it is on the expected line.
+    lines = [re.split(r"(?<!\\)(?:\\\\)*%", line, maxsplit=1)[0] for line in lines]
     for r in rows:
         if r["cmp"] == "exact":
             hint = r["tex_line"]
