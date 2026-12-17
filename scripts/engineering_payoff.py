@@ -4,15 +4,16 @@ engineering_payoff.py — Pillar 4 Quantitative Engineering Benchmarks (v4.0)
 
 Computes:
   1. Benchmark 4 (4D 5-Bus Lossy Ring) Baselines:
-     - True safe 4D RoA volume via Monte Carlo RK4 integration (50,000 samples, 95% Wilson CI).
+     - Safe 4D RoA volume estimate via Monte Carlo fixed-step RK4 (dt = 0.05, 12 units; 50,000 samples, 95% Wilson CI).
      - 4D Degree-4 polynomial Lyapunov baseline (optimized around the ring Laplacian Q4).
      - Composite multi-projective envelope Union_{m=1}^M Omega_m combining the kernel-verified
        V4 (FiveBusLossySOS.lean) with complementary tilted projective certificates.
-  2. Critical Clearing Time (CCT) for 3-Phase Faults & Generation-Trip Disturbances:
-     - Benchmark 2/6 (2D 2nd-Order GFM Inverter) and Benchmark 5 (4D Kron-Reduced 3-Machine Lossy).
-     - Compares: (a) Certified Quadratic Lyapunov (V_q = e^T Q e <= c_q with Vdot < 0 on Omega_q subset S),
-       (b) Classical Energy Function (on Benchmark 2), (c) Kernel-Verified Projective Envelope Omega_c,
-       and (d) True Numerical Safe CCT (RK4 bisection).
+  2. Clearing times along prescribed fault-on paths (numerical experiments, not proofs):
+     - Benchmark 6 (2D hybrid current-limited GFM) and Benchmark 5 (4D 3-machine lossy model).
+     - Compares first exits of the fault-on path from (a) the same-Q quadratic sublevel
+       (containment only), (b) the reflected region S_sym that bounds every centred quadratic
+       sublevel, (c) the kernel-verified projective envelope Omega_c, and (d) a simulated
+       finite-horizon survival limit (SciPy RK45).
 """
 
 import math
@@ -25,7 +26,8 @@ from scipy.integrate import solve_ivp
 # PART 1: Benchmark 4 (4D 5-Bus Lossy Ring) Baselines
 # ---------------------------------------------------------------------------
 
-U4_STAR = np.array([0.9, 0.7, 0.4, 0.2])
+# Equilibrium of FiveBusLossySOS.lean (uStar1..uStar4).
+U4_STAR = np.array([0.9, 0.4, 0.1, -0.2])
 GMAX4 = 1.2
 B4, G4 = 1.0, 0.4
 
@@ -51,15 +53,29 @@ def bench4_in_safe(u: np.ndarray) -> np.ndarray:
 
 
 def bench4_f_vec(e: np.ndarray) -> np.ndarray:
+    """The reduced 5-bus field f4_1..f4_4 of FiveBusLossySOS.lean (D = (1, 1, 1, 1, 2), bus 4 is the
+    reference with damping 2, so its frequency 1/2 * (flows out of bus 4) is subtracted from every
+    coordinate). Evaluated at u = e + U4_STAR."""
     u = e + U4_STAR
-    def flow(d, d_s):
-        return B4 * (np.sin(d) - np.sin(d_s)) + G4 * (np.cos(d_s) - np.cos(d))
     u0, u1, u2, u3 = u[:, 0], u[:, 1], u[:, 2], u[:, 3]
     s0, s1, s2, s3 = U4_STAR
-    f0 = -(flow(u0, s0) + flow(u0 - u1, s0 - s1))
-    f1 = -(flow(u1 - u0, s1 - s0) + flow(u1 - u2, s1 - s2))
-    f2 = -(flow(u2 - u1, s2 - s1) + flow(u2 - u3, s2 - s3))
-    f3 = -(flow(u3 - u2, s3 - s2) + flow(u3, s3))
+
+    def ds(d, d_s):
+        return np.sin(d) - np.sin(d_s)
+
+    def dc(d, d_s):
+        return np.cos(d) - np.cos(d_s)
+
+    e0 = (ds(u0, s0), dc(u0, s0))
+    e1 = (ds(u0 - u1, s0 - s1), dc(u0 - u1, s0 - s1))
+    e2 = (ds(u1 - u2, s1 - s2), dc(u1 - u2, s1 - s2))
+    e3 = (ds(u2 - u3, s2 - s3), dc(u2 - u3, s2 - s3))
+    e4 = (ds(u3, s3), dc(u3, s3))
+    ref = 0.5 * (e0[0] + G4 * e0[1] + e4[0] + G4 * e4[1])
+    f0 = (-e0[0] + G4 * e0[1] - e1[0] + G4 * e1[1]) - ref
+    f1 = (e1[0] + G4 * e1[1] - e2[0] + G4 * e2[1]) - ref
+    f2 = (e2[0] + G4 * e2[1] - e3[0] + G4 * e3[1]) - ref
+    f3 = (e3[0] + G4 * e3[1] - e4[0] + G4 * e4[1]) - ref
     return np.stack([f0, f1, f2, f3], axis=1)
 
 
@@ -239,45 +255,98 @@ def run_bench4_baselines():
 # ---------------------------------------------------------------------------
 
 def run_cct_benchmarks():
+    """Clearing-time comparison along prescribed fault-on paths (numerical, not proved).
+
+    For each prescribed fault-on vector field (a constant-acceleration stress path from
+    the equilibrium, not derived from a faulted admittance matrix), the script reports:
+      * the first time the fault-on path leaves each certified set (projective Omega_c,
+        same-Q quadratic sublevel, and the reflected region S_sym that bounds every
+        centred quadratic sublevel inside S);
+      * a simulated survival limit: the smallest clearing time on a 10 ms grid (refined
+        by bisection to 0.1 ms) for which the post-fault simulation (SciPy RK45, 15 model
+        units) leaves S or fails to settle. This is a finite-horizon numerical proxy, not
+        a proved stability boundary, and it presumes the pass/fail predicate is monotone
+        inside the bracket.
+    Times are in model units, printed at the paper's convention 1 unit = 100 ms.
+    """
     print("=" * 74)
-    print("PART 2: CRITICAL CLEARING TIME (CCT) FOR FAULTS & GENERATION TRIPS")
+    print("PART 2: CLEARING TIMES ALONG PRESCRIBED FAULT-ON PATHS (numerical)")
     print("=" * 74)
 
-    def find_cct(fault_ode, y_start, check_fn, t_max=5.0):
-        lo, hi = 0.0, t_max
-        for _ in range(30):
-            mid = 0.5 * (lo + hi)
-            sol = solve_ivp(fault_ode, [0, mid], y_start, max_step=0.01, rtol=1e-8, atol=1e-10)
-            if check_fn(sol.y[:, -1]):
-                lo = mid
-            else:
-                hi = mid
-        return lo
+    DT = 1e-4
 
-    # --- Benchmark 2 / 6 (2D 2nd-Order GFM Inverter, u* = 0.8, M=1, D=2, B=1) ---
-    # Post-fault: z_dot = om, om_dot = -2*om - (sin(0.8+z) - sin(0.8))
-    u2s = 0.8
-    sin_u2s = math.sin(u2s)
+    def fault_path(fault_ode, y0, t_end):
+        ts = np.arange(0.0, t_end + DT / 2, DT)
+        sol = solve_ivp(fault_ode, [0, t_end], y0, t_eval=ts, method="RK45",
+                        rtol=1e-10, atol=1e-12)
+        if not sol.success:
+            raise RuntimeError(sol.message)
+        return sol.t, sol.y
 
-    def b2_postfault(t, e):
+    def first_exit(ts, ys, member):
+        for k in range(len(ts)):
+            if not member(ys[:, k]):
+                return ts[k]
+        return float("inf")
+
+    def survival_limit(fault_ode, y0, survives, t_cap=20.0, grid=0.1):
+        """Smallest grid clearing time that fails, refined by bisection; inf if none <= t_cap."""
+        def state_at(t):
+            if t == 0.0:
+                return np.array(y0, dtype=float)
+            sol = solve_ivp(fault_ode, [0, t], y0, method="RK45", rtol=1e-10, atol=1e-12)
+            if not sol.success:
+                raise RuntimeError(sol.message)
+            return sol.y[:, -1]
+        lo = 0.0
+        if not survives(state_at(lo)):
+            return 0.0
+        t = grid
+        while t <= t_cap + 1e-12:
+            if not survives(state_at(t)):
+                hi = t
+                for _ in range(10):
+                    mid = 0.5 * (lo + hi)
+                    if survives(state_at(mid)):
+                        lo = mid
+                    else:
+                        hi = mid
+                return hi
+            lo = t
+            t += grid
+        return float("inf")
+
+    def ms(t):
+        return "censored (> cap)" if math.isinf(t) else f"{t*100:.1f} ms"
+
+    # --- Benchmark 6 (2D hybrid current-limited GFM, u* = 0.8, D1 = 2, D2 = 3/2, u_sat = 1) ---
+    u6s = 0.8
+    sin_u6s = math.sin(u6s)
+    sin_sat = math.sin(1.0)
+
+    def b6_hybrid_rhs(z, om):
+        u = u6s + z
+        if u <= 1.0:
+            return om, -2.0 * om - (math.sin(u) - sin_u6s)
+        return om, -1.5 * om - (sin_sat - sin_u6s)
+
+    def b6_postfault(t, e):
+        return list(b6_hybrid_rhs(e[0], e[1]))
+
+    # Prescribed fault-on paths: electrical output set to zero (forward acceleration by
+    # P* = sin u*) or mechanical input set to zero with no electrical transfer (reverse).
+    def b6_fault_forward(t, e):
         z, om = e
-        return [om, -2.0 * om - (math.sin(u2s + z) - sin_u2s)]
+        return [om, -2.0 * om + sin_u6s]
 
-    def b2_fault_forward(t, e):
+    def b6_fault_reverse(t, e):
         z, om = e
-        return [om, -2.0 * om + sin_u2s]
+        return [om, -2.0 * om - sin_u6s]
 
-    def b2_fault_reverse(t, e):
-        z, om = e
-        return [om, -2.0 * om - sin_u2s]
-
-    # Certified Quadratic Lyapunov baseline using the SAME quadratic numerator Q6 = [[0.6, 0.3], [0.3, 0.8]]
-    # (largest sublevel e^T Q6 e <= c_quad inside [-1.2, 1.2]^2 centered at (0.8, 0)):
-    # Since |z| <= 0.4, max_{e^T Q6 e <= c} z^2 = c * (Q6^{-1})_{00} => c_quad = 0.4^2 / (Q6^{-1})_{00}
     Q6 = np.array([[0.6, 0.3], [0.3, 0.8]])
-    Q6_inv = np.linalg.inv(Q6)
-    c6_quad = (0.4 ** 2) / Q6_inv[0, 0]  # exact largest safe quadratic sublevel of N6!
-    def in_b2_cert_quad(e):
+    c6_quad = (0.4 ** 2) / np.linalg.inv(Q6)[0, 0]  # largest same-Q sublevel inside |z| <= 0.4
+
+    def in_b6_same_q(e):  # containment only; decay of this quadratic is not checked
         return float(e @ Q6 @ e) <= c6_quad
 
     def in_b6_proj(e):
@@ -286,37 +355,42 @@ def run_cct_benchmarks():
         L = 1.0 - 2.5 * z - 0.6 * om
         return (L > 0) and (N <= 0.33 * L)
 
-    E_crit = math.cos(0.8) - math.cos(1.2) - math.sin(0.8) * 0.4
-    def in_b2_energy(e):
-        z, om = e
-        u = 0.8 + z
-        E = 0.5 * om * om + (math.cos(0.8) - math.cos(u) - math.sin(0.8) * z)
-        return (abs(u) <= 1.2) and (abs(om) <= 1.2) and (E <= E_crit)
+    def in_b6_sym(e):  # reflected safe region about x*: no centred quadratic sublevel leaves it
+        return abs(e[0]) <= 0.4 and abs(e[1]) <= 1.2
 
-    def is_b2_truly_safe(e0):
-        if abs(0.8 + e0[0]) > 1.2 or abs(e0[1]) > 1.2:
+    def b6_in_safe(e):
+        return abs(u6s + e[0]) <= 1.2 and abs(e[1]) <= 1.2
+
+    def b6_survives(e0):
+        if not b6_in_safe(e0):
             return False
-        sol = solve_ivp(b2_postfault, [0, 15.0], e0, max_step=0.02, rtol=1e-8, atol=1e-10)
-        if np.any(np.abs(0.8 + sol.y[0]) > 1.2) or np.any(np.abs(sol.y[1]) > 1.2):
+        sol = solve_ivp(b6_postfault, [0, 15.0], e0, method="RK45", max_step=0.005,
+                        rtol=1e-8, atol=1e-10)
+        if not sol.success:
+            return False
+        if np.any(np.abs(u6s + sol.y[0]) > 1.2) or np.any(np.abs(sol.y[1]) > 1.2):
             return False
         return math.hypot(sol.y[0, -1], sol.y[1, -1]) < 0.02
 
-    print("\n--- Benchmark 2 / 6 (2D 2nd-Order GFM Inverter, x* = (0.8, 0), 1 pu = 100 ms) ---")
+    rows = []
+    print("\n--- Benchmark 6 (2D hybrid current-limited GFM, x* = (0.8, 0)) ---")
     for label, f_ode in [
-        ("Bolted 3-phase fault (B_fault = 0, forward accel.)", b2_fault_forward),
-        ("Loss-of-generation step (-P*, reverse decel.)", b2_fault_reverse),
+        ("Forward path (electrical output zero)", b6_fault_forward),
+        ("Reverse path (mechanical input zero, no transfer)", b6_fault_reverse),
     ]:
-        cct_en = find_cct(f_ode, [0.0, 0.0], in_b2_energy)
-        cct_q = find_cct(f_ode, [0.0, 0.0], in_b2_cert_quad)
-        cct_p = find_cct(f_ode, [0.0, 0.0], in_b6_proj)
-        cct_true = find_cct(f_ode, [0.0, 0.0], is_b2_truly_safe)
-        print(f"  Disturbance: {label}")
-        print(f"    Energy baseline CCT       : {cct_en:.4f} pu ({cct_en*100:.1f} ms)")
-        print(f"    Certified Quadratic CCT   : {cct_q:.4f} pu ({cct_q*100:.1f} ms)")
-        print(f"    Kernel-Verified Proj. CCT : {cct_p:.4f} pu ({cct_p*100:.1f} ms)  [{cct_p/cct_q:.2f}x quad, {100*cct_p/cct_true:.1f}% of true CCT]")
-        print(f"    True safe CCT (RK4)       : {cct_true:.4f} pu ({cct_true*100:.1f} ms)")
+        ts, ys = fault_path(f_ode, [0.0, 0.0], 10.0)
+        t_q = first_exit(ts, ys, in_b6_same_q)
+        t_s = first_exit(ts, ys, in_b6_sym)
+        t_p = first_exit(ts, ys, in_b6_proj)
+        t_sim = survival_limit(f_ode, [0.0, 0.0], b6_survives)
+        rows.append(("B6", label, t_q, t_s, t_p, t_sim))
+        print(f"  Path: {label}")
+        print(f"    Same-Q quadratic exit     : {ms(t_q)}")
+        print(f"    S_sym (quadratic ceiling) : {ms(t_s)}")
+        print(f"    Projective Omega_6 exit   : {ms(t_p)}  [{t_p/t_s:.2f}x S_sym]")
+        print(f"    Simulated survival (RK45) : {ms(t_sim)}")
 
-    # --- Benchmark 5 (4D Kron-Reduced 3-Machine Lossy Network, IEEE 9-Bus, R/X = 0.4) ---
+    # --- Benchmark 5 (4D 3-machine lossy Kron-reduced model, R/X = 0.4) ---
     B5, G5 = 1.0, 0.4
     u1s, u2s = 0.9, 0.2
     d12s = u1s - u2s
@@ -333,14 +407,15 @@ def run_cct_benchmarks():
         return [w1, w2, -2.0 * w1 - P1 + 0.5 * P3, -2.0 * w2 - P2 + 0.5 * P3]
 
     P1_star = B5 * (math.sin(u1s) + math.sin(d12s)) + G5 * ((1 - math.cos(u1s)) + (1 - math.cos(d12s)))
-    def b5_fault_3phase(t, e):
+
+    def b5_fault_forward(t, e):
         z1, z2, w1, w2 = e
-        u1, u2 = u1s + z1, u2s + z2
+        u2 = u2s + z2
         P2 = g_lossy(u2, u2s)
         P3 = g_lossy(-u2, -u2s)
         return [w1, w2, -2.0 * w1 + 0.6 * P1_star, -2.0 * w2 - P2 + 0.5 * P3]
 
-    def b5_fault_load_step(t, e):
+    def b5_fault_reverse(t, e):
         z1, z2, w1, w2 = e
         return [w1, w2, -2.0 * w1 - 0.8 * P1_star, -2.0 * w2 - 0.3 * P1_star]
 
@@ -349,17 +424,19 @@ def run_cct_benchmarks():
         u1, u2 = u1s + z1, u2s + z2
         return (abs(u1) <= 1.2) and (abs(u2) <= 1.2) and (abs(u1 - u2) <= 1.2) and (abs(w1) <= 1.2) and (abs(w2) <= 1.2)
 
-    def is_b5_truly_safe(e0):
+    def b5_survives(e0):
         if not b5_in_safe(e0):
             return False
-        sol = solve_ivp(b5_postfault, [0, 15.0], e0, max_step=0.02, rtol=1e-7, atol=1e-9)
+        sol = solve_ivp(b5_postfault, [0, 15.0], e0, method="RK45", max_step=0.02,
+                        rtol=1e-7, atol=1e-9)
+        if not sol.success:
+            return False
         for k in range(sol.y.shape[1]):
             if not b5_in_safe(sol.y[:, k]):
                 return False
         return np.linalg.norm(sol.y[:, -1]) < 0.03
 
-    # Exact Q5, w5, c5 from ThreeMachineLossySOS.lean:
-    # N5 = z1^2 - 0.6*z1*z2 + 1.1*z2^2 + 0.5*z1*w1 + 0.5*w1^2 + 0.4*z2*w2 + 0.4*w2^2
+    # Exact Q5, w5, c5 from ThreeMachineLossySOS.lean.
     Q5 = np.array([
         [1.0,  -0.3,  0.25, 0.0],
         [-0.3,  1.1,  0.0,  0.2],
@@ -368,41 +445,43 @@ def run_cct_benchmarks():
     ], dtype=float)
     w5 = np.array([3.0, -0.3, 0.2, 0.0], dtype=float)
     c5 = 13.0 / 50.0
-
-    # Certified 4D Quadratic baseline using the SAME Q5 (largest level c_q5 inside S: |z1|<=0.3, |z1-z2|<=0.5, etc.):
     Q5_inv = np.linalg.inv(Q5)
     faces5 = [
-        (np.array([1, 0, 0, 0]), 0.3),
-        (np.array([-1, 0, 0, 0]), 2.1),
-        (np.array([0, 1, 0, 0]), 1.0),
-        (np.array([0, -1, 0, 0]), 1.4),
-        (np.array([1, -1, 0, 0]), 0.5),
-        (np.array([-1, 1, 0, 0]), 1.9),
-        (np.array([0, 0, 1, 0]), 1.2),
-        (np.array([0, 0, 0, 1]), 1.2),
+        (np.array([1, 0, 0, 0]), 0.3), (np.array([-1, 0, 0, 0]), 2.1),
+        (np.array([0, 1, 0, 0]), 1.0), (np.array([0, -1, 0, 0]), 1.4),
+        (np.array([1, -1, 0, 0]), 0.5), (np.array([-1, 1, 0, 0]), 1.9),
+        (np.array([0, 0, 1, 0]), 1.2), (np.array([0, 0, 0, 1]), 1.2),
     ]
     c5_quad = min((b ** 2) / float(a @ Q5_inv @ a) for a, b in faces5)
 
-    def in_b5_cert_quad(e):
+    def in_b5_same_q(e):  # containment only; decay of this quadratic is not checked
         return float(e @ Q5 @ e) <= c5_quad
 
     def in_b5_proj(e):
-        N = float(e @ Q5 @ e)
         L = 1.0 - float(w5 @ e)
-        return (L > 0) and (N <= c5 * L)
+        return (L > 0) and (float(e @ Q5 @ e) <= c5 * L)
 
-    print("\n--- Benchmark 5 (4D Kron-Reduced 3-Machine Lossy Network, IEEE 9-Bus, R/X = 0.4) ---")
+    def in_b5_sym(e):  # reflected region: each face pair replaced by the nearer face
+        z1, z2, w1, w2 = e
+        return abs(z1) <= 0.3 and abs(z2) <= 1.0 and abs(z1 - z2) <= 0.5 and abs(w1) <= 1.2 and abs(w2) <= 1.2
+
+    print("\n--- Benchmark 5 (4D 3-machine lossy Kron-reduced model, R/X = 0.4) ---")
     for label, f_ode in [
-        ("Bolted 3-phase fault at Bus 1 (forward accel.)", b5_fault_3phase),
-        ("Bus 1 generation-trip step (reverse decel.)", b5_fault_load_step),
+        ("Forward path at machine 1 (+0.6 P1*)", b5_fault_forward),
+        ("Reverse path (-0.8 P1*, -0.3 P1*, no transfer)", b5_fault_reverse),
     ]:
-        cct_q = find_cct(f_ode, [0.0, 0.0, 0.0, 0.0], in_b5_cert_quad)
-        cct_p = find_cct(f_ode, [0.0, 0.0, 0.0, 0.0], in_b5_proj)
-        cct_true = find_cct(f_ode, [0.0, 0.0, 0.0, 0.0], is_b5_truly_safe)
-        print(f"  Disturbance: {label}")
-        print(f"    Certified 4D Quad CCT     : {cct_q:.4f} pu ({cct_q*100:.1f} ms)")
-        print(f"    Kernel-Verified V5 CCT    : {cct_p:.4f} pu ({cct_p*100:.1f} ms)  [{cct_p/cct_q:.2f}x quad, {100*cct_p/cct_true:.1f}% of true CCT]")
-        print(f"    True safe CCT (RK4)       : {cct_true:.4f} pu ({cct_true*100:.1f} ms)")
+        ts, ys = fault_path(f_ode, [0.0, 0.0, 0.0, 0.0], 10.0)
+        t_q = first_exit(ts, ys, in_b5_same_q)
+        t_s = first_exit(ts, ys, in_b5_sym)
+        t_p = first_exit(ts, ys, in_b5_proj)
+        t_sim = survival_limit(f_ode, [0.0, 0.0, 0.0, 0.0], b5_survives)
+        rows.append(("B5", label, t_q, t_s, t_p, t_sim))
+        print(f"  Path: {label}")
+        print(f"    Same-Q quadratic exit     : {ms(t_q)}")
+        print(f"    S_sym (quadratic ceiling) : {ms(t_s)}")
+        print(f"    Projective Omega_5 exit   : {ms(t_p)}  [{t_p/t_s:.2f}x S_sym]")
+        print(f"    Simulated survival (RK45) : {ms(t_sim)}")
+    return rows
 
 
 if __name__ == "__main__":

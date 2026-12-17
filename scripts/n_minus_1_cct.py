@@ -61,7 +61,7 @@ def postfault_ode(b01, b02, b12):
     def f(t, z):
         z1, z2 = z
         f1 = -(b01 * g_lossy(U1S + z1, U1S) + b12 * g_lossy(D12S + z1 - z2, D12S))
-        f2 = -(b02 * g_lossy(U2S + z2, U2S) - b12 * g_lossy(D12S + z1 - z2, D12S))
+        f2 = -(b02 * g_lossy(U2S + z2, U2S) + b12 * g_lossy(-(D12S + z1 - z2), -D12S))
         return [f1, f2]
     return f
 

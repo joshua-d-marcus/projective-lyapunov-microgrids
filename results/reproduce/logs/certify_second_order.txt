@@ -1,0 +1,5 @@
+  [PASS] All 5 exact rational S-lemma SOS polynomial identities hold over Q[delta, omega]
+Benchmark 2 (M=1, D=1.5, B=1, delta*=0.9): omega_n=0.7884, zeta=0.9513
+det(Q) = 711/400, R^2 = 1.044626, Area(Omega_c) = 2.461534 (42.73% of S)
+Universal Quad Ceiling = 9*pi/25 = 1.130973 (19.63% of S), Gain = +117.65%
+Verified interval tree covers [-1.2, 1.2]^2 with 3675 leaves.

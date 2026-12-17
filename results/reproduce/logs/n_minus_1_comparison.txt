@@ -1,0 +1,4 @@
+36 exact decay vertices; minimum determinants of sym(QK): [0.448178125, 0.125, 0.04699392361111111, 0.04699392361111111]
+Geometric disk                     88.48 ms
+Lean-certified projective          98.09 ms
+Analytically certified quadratic   103.85 ms

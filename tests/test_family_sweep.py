@@ -34,10 +34,15 @@ class BaselineReproduction(unittest.TestCase):
         self.assertTrue(self.base["quadratic_passes_sampled_secant_lmi"])
 
     def test_sampled_secants_inside_paper_bounds(self):
-        # The paper bounds every active secant in [3/8, 11/10] on the safe region.
-        for lo, hi in self.base["secant_ranges"]:
+        # The paper bounds the ground secants in [3/8, 11/10], the tie sine secant in
+        # [(1 - 0.85^2/6)(1 - 0.85^2/2), 1] and the tie loss secant by 0.34 in magnitude.
+        g1, g2, tsin, tloss = self.base["secant_ranges"]
+        for lo, hi in (g1, g2):
             self.assertGreater(lo, 3 / 8)
             self.assertLess(hi, 11 / 10)
+        self.assertGreater(tsin[0], (1 - 0.85**2 / 6) * (1 - 0.85**2 / 2))
+        self.assertLessEqual(tsin[1], 1 + 1e-3)
+        self.assertLess(max(abs(tloss[0]), abs(tloss[1])), 0.34)
 
 
 class GridCheckRejects(unittest.TestCase):

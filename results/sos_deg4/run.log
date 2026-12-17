@@ -1,0 +1,30 @@
+
+=== Benchmark 1: 3-bus first-order lossless ring ===
+  grid 121 (h = 0.0208), final grid 401 (h = 0.00625), r0 = 0.01, warm-start area = 0.3451
+  seed 0: search-grid area 2.0799, final-grid area 1.9809 (45.85% of S), nfev 90225, 135.5s
+  seed 1: search-grid area 2.0573, final-grid area 1.9486 (45.11% of S), nfev 90225, 126.6s
+  seed 2: search-grid area 2.0842, final-grid area 1.9617 (45.41% of S), nfev 90225, 131.5s
+  seed 3: search-grid area 2.0881, final-grid area 1.9800 (45.83% of S), nfev 90225, 128.9s
+  BEST seed 0: area 1.9809 (45.85% of S); paper 1.8544 (42.93%)
+  projective check: closed form 2.6948, grid at paper c 2.6948, grid largest same rule 2.8606
+  wrote results/sos_deg4/bench1.json (522.6s)
+
+=== Benchmark 2: 2-bus second-order virtual-inertia inverter ===
+  grid 121 (h = 0.0208), final grid 401 (h = 0.00625), r0 = 0.02, warm-start area = 0.3190
+  seed 0: search-grid area 2.2474, final-grid area 2.1338 (37.05% of S), nfev 90225, 109.0s
+  seed 1: search-grid area 2.3503, final-grid area 2.2453 (38.98% of S), nfev 90225, 111.0s
+  seed 2: search-grid area 2.2786, final-grid area 2.1965 (38.13% of S), nfev 90225, 118.6s
+  seed 3: search-grid area 2.1493, final-grid area 2.0582 (35.73% of S), nfev 90225, 109.7s
+  BEST seed 1: area 2.2453 (38.98% of S); paper 1.5827 (27.48%)
+  projective check: closed form 2.4615, grid at paper c 2.4616, grid largest same rule 3.1688
+  wrote results/sos_deg4/bench2.json (448.4s)
+
+=== Benchmark 3: 3-bus lossy heterogeneous ring ===
+  grid 121 (h = 0.0208), final grid 401 (h = 0.00625), r0 = 0.01, warm-start area = 0.2639
+  seed 0: search-grid area 2.1293, final-grid area 2.0238 (46.85% of S), nfev 90225, 133.0s
+  seed 1: search-grid area 2.1385, final-grid area 2.0236 (46.84% of S), nfev 90225, 129.7s
+  seed 2: search-grid area 2.1207, final-grid area 1.9507 (45.16% of S), nfev 90225, 128.0s
+  seed 3: search-grid area 2.1584, final-grid area 2.0377 (47.17% of S), nfev 90225, 130.0s
+  BEST seed 3: area 2.0377 (47.17% of S); paper 1.9045 (44.09%)
+  projective check: closed form 3.3245, grid at paper c 3.3243, grid largest same rule 3.6504
+  wrote results/sos_deg4/bench3.json (520.8s)

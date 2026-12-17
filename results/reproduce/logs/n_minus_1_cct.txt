@@ -1,0 +1,25 @@
+==========================================================================
+EXTENSION 4: SIMULTANEOUS N-1 CONTINGENCY & FRT BENCHMARK (v5.0)
+==========================================================================
+Exact 2D Safe Region Area Vol_2(S_N1)      : 4.3200
+Exact 2D Geometric Disk Area Vol_2(Q_N1)   : 1.2723 (29.45% of S_N1)
+Exact 2D Common N-1 Envelope Vol_2(Om_N1)  : 0.8958 (20.74% of S_N1, 0.70x geometric disk)
+  z1 interval in Omega_N1: [-0.7215, 0.3465]
+  z1 interval in Q_N1    : [-0.6364, 0.6364]
+
+--- Disturbance: Bolted 3-phase fault at Bus 1 (forward accel.) (1 pu = 100 ms) ---
+  Geometric Disk Entry Limit    : 0.7558 pu (75.6 ms)
+  Common Kernel-Verified N-1   : 0.4115 pu (41.2 ms)
+    Mode 0: Intact ring (all 3 lines)  Numerical RK45 safety proxy: 0.8316 pu (83.2 ms)  [Om_N1 covers 49.5%]
+    Mode 1: N-1 Line (1,2) out         Numerical RK45 safety proxy: 0.8316 pu (83.2 ms)  [Om_N1 covers 49.5%]
+    Mode 2: N-1 Line (0,2) out         Numerical RK45 safety proxy: 0.8316 pu (83.2 ms)  [Om_N1 covers 49.5%]
+    Mode 3: N-1 Line (0,1) out         Numerical RK45 safety proxy: 0.8316 pu (83.2 ms)  [Om_N1 covers 49.5%]
+
+--- Disturbance: Bus 1 generation-trip step (reverse decel.) (1 pu = 100 ms) ---
+  Geometric Disk Entry Limit    : 0.8848 pu (88.5 ms)
+  Common Kernel-Verified N-1   : 0.9809 pu (98.1 ms)
+  Analytically Certified Quad : 103.85 ms (same four modes)
+    Mode 0: Intact ring (all 3 lines)  Numerical RK45 safety proxy: 2.5244 pu (252.4 ms)  [Om_N1 covers 38.9%]
+    Mode 1: N-1 Line (1,2) out         Numerical RK45 safety proxy: 2.5244 pu (252.4 ms)  [Om_N1 covers 38.9%]
+    Mode 2: N-1 Line (0,2) out         Numerical RK45 safety proxy: 2.5244 pu (252.4 ms)  [Om_N1 covers 38.9%]
+    Mode 3: N-1 Line (0,1) out         Numerical RK45 safety proxy: 2.5244 pu (252.4 ms)  [Om_N1 covers 38.9%]

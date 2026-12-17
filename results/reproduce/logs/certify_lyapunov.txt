@@ -1,0 +1,17 @@
+=== STEP A: Exact Rational Algebraic & S-Lemma SOS Checks ===
+  [PASS] Q > 0: Q11 = 3/4, det(Q) = 401/400 = 1.002500
+  [PASS] Denominator L(u) = 1 - w^T du >= 2/25 = 0.08 on S
+  [PASS] All 6 exact rational S-lemma SOS polynomial identities hold over Q[u1, u2]
+  [INFO] Shifted ellipse center = (0.05377, 0.01521), R^2 = 0.858843
+  [INFO] Certified Area(Omega_c) = 2.694767 (62.38% of S)
+  [INFO] Single-Quadratic Ceiling = 3*pi/20 = 0.471239 (10.91% of S)
+  [PASS] Gain over single-quadratic ceiling: +471.85% (5.72x)
+
+=== STEP B: Exact Fixed-Point Int Partition Tree (SCALE = 10^6, r0 = 0.01) ===
+  [PASS] Zone 1 alternating Taylor cos bounds & quadratic decay (-6/25 ||du||^2 < 0) verified
+  [PASS] Zone 2 fixed-point tree certified [-1.2, 1.2]^2 in 342 leaves: {'zone1': 7, 'out_omega': 22, 'out_hex': 0, 'vdot_neg': 313}
+
+=== STEP C: Optional Independent mpmath.iv Outward-Rounded Cross-Check ===
+  [PASS] mpmath.iv certified Omega_c \ B(u*, 0.01) across 308 boxes in 0.14s
+
+ALL BENCHMARK 1 CHECKS PASSED.

@@ -2,22 +2,23 @@
 """
 projective_cbf_sim.py — Online Projective Control Barrier Function (CBF) Safety Filter Benchmark (Ext 3, v5.0)
 
-Demonstrates the closed-form 1-line projective CBF safety filter on Benchmark 2
-(2D lossy GFM inverter: zdot = om, omdot = -D*om - Pe_diff(z) + u_ctrl)
+Demonstrates the closed-form 1-line projective CBF safety filter on the 2D lossy GFM
+inverter of ProjectiveCBFInverter.lean (zdot = om, omdot = -D*om - Pe_diff(z) + u_ctrl,
+u* = 4/5, D = 2, G = 2/5). This is not Benchmark 2 (u* = 9/10, D = 3/2, lossless).
 when an untrusted / adversarial nominal controller u_nom(t) attempts to drive
 the inverter angle past the safety boundary |u| <= 1.2 rad.
 
 Compares:
   1. Unfiltered nominal controller u_nom(t): violates |u| <= 1.2 rad (unsafe).
   2. Projective CBF filter u_safe(x, u_nom): enforces E(z, om) >= 0 for all t >= 0,
-     keeping |u| <= 1.2 rad and |om| <= 1.2 rad/s with microsecond latency.
+     keeping |u| <= 1.2 rad and |om| <= 1.2 rad/s (filter latency is machine-dependent).
 """
 import math
 import time
 import numpy as np
 
 
-# Benchmark 2 (SecondOrderCertificate) projective envelope:
+# Projective envelope of ProjectiveCBFInverter.lean:
 # u* = 4/5, Q = [[2.35, 0.45], [0.45, 1.05]], w = [3, 0], c = 0.24
 U_STAR = 0.8
 G_MAX = 1.2
@@ -107,7 +108,7 @@ def simulate(use_cbf: bool, dt: float = 0.001, T: float = 4.0):
 
 
 if __name__ == "__main__":
-    print("=== Projective CBF Safety Filter Benchmark (Benchmark 2, 2D Lossy GFM) ===")
+    print("=== Projective CBF Safety Filter Benchmark (2D lossy GFM inverter of ProjectiveCBFInverter.lean) ===")
     res_nom = simulate(use_cbf=False)
     res_cbf = simulate(use_cbf=True)
     print(f"[Unfiltered u_nom] max |u| = {res_nom['max_abs_u']:.4f} rad (limit 1.2000) | min E = {res_nom['min_E']:.4f} | SAFE = {res_nom['max_abs_u'] <= G_MAX}")

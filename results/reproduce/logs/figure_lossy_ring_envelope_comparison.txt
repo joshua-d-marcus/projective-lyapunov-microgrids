@@ -1,0 +1,2 @@
+  SOS component area on this grid: 2.0379 (results/sos_deg4: 2.0377)
+wrote results/reproduce/figures/lossy_ring_envelope_comparison.png

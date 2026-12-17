@@ -37,7 +37,7 @@ except ImportError:
 # Helpers: Exact Rationals & Polynomial Algebra
 # ---------------------------------------------------------------------------
 
-def to_frac(val, max_denom=10000):
+def to_frac(val):
     if isinstance(val, Fraction):
         return val
     if isinstance(val, bool):
@@ -51,7 +51,9 @@ def to_frac(val, max_denom=10000):
             raise ValueError(f"Invalid specification: '{val}' is not a finite rational number")
     if not math.isfinite(float(val)):
         raise ValueError(f"Invalid specification: {val!r} is not finite")
-    return Fraction(float(val)).limit_denominator(max_denom)
+    # A JSON number is read as the decimal it is written as (shortest repr of the float), so
+    # 0.399999 stays 399999/1000000 instead of being rounded to a nearby small fraction.
+    return Fraction(repr(float(val)))
 
 
 def frac_to_lean(f: Fraction) -> str:

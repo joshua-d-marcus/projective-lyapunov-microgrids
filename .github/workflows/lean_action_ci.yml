@@ -32,18 +32,6 @@ jobs:
       - name: Python regression tests (v5.1 findings)
         run: python3 -m unittest discover -s tests -v
 
-      - name: Regenerate the MATPOWER certificate so lake build compiles the pipeline's current output
-        run: |
-          set -o pipefail
-          python3 scripts/projective_verify.py --matpower examples/case9_radial.m --emit-lean Case9RadialAutoCert.lean | tee gen.log
-          git diff --stat -- Case9RadialAutoCert.lean || true
-
-      - name: Regenerate the robust-box certificate so lake build compiles the pipeline's current output
-        run: |
-          set -o pipefail
-          python3 scripts/projective_verify.py examples/gfm_lossy_valid.json --robust-box 9/5,11/5,19/20,21/20 --emit-lean RobustBoxSineCert.lean | tee robust_gen.log
-          git diff --stat -- RobustBoxSineCert.lean || true
-
       - name: Fetch Mathlib cache, build Lean 4 proofs, and enforce axiom audit
         run: |
           # Without pipefail the step takes tee's exit code, so a failed build passes.
@@ -114,6 +102,37 @@ jobs:
                   sys.exit(f"ERROR: Non-standard axioms for {thm}: {axioms - allowed}")
           print(f"All {len(expected)} audited Lean 4 theorems use only standard axioms.")
           PY
+
+      - name: Regenerate the MATPOWER and robust-box certificates and compile the regenerated files
+        run: |
+          # lake build above compiled the committed files. Here the pipeline regenerates both
+          # certificates from scratch and the regenerated files are compiled too. SDP solver output
+          # can differ in the last digits between platforms, so the rounded Gram matrices (and the
+          # emitted rationals) may differ from the committed ones; both versions must prove.
+          set -o pipefail
+          mkdir -p /tmp/regen
+          python3 scripts/projective_verify.py --matpower examples/case9_radial.m --emit-lean /tmp/regen/Case9RadialAutoCert.lean | tee gen.log
+          python3 scripts/projective_verify.py examples/gfm_lossy_valid.json --robust-box 9/5,11/5,19/20,21/20 --emit-lean /tmp/regen/RobustBoxSineCert.lean | tee robust_gen.log
+          for f in Case9RadialAutoCert RobustBoxSineCert; do
+            if diff -q "$f.lean" "/tmp/regen/$f.lean" >/dev/null; then echo "$f: regenerated file identical to committed file"; else echo "$f: regenerated file differs from committed file (solver rounding); compiling it"; fi
+            lake env lean "/tmp/regen/$f.lean" 2>&1 | tee "regen_$f.log"
+          done
+          python3 - <<'PY2'
+          import re, sys
+          allowed = {"propext", "Classical.choice", "Quot.sound"}
+          for f in ("Case9RadialAutoCert", "RobustBoxSineCert"):
+              log = " ".join(open(f"regen_{f}.log", encoding="utf-8").read().split())
+              if re.search(r"error|sorryAx|ofReduceBool|declaration uses 'sorry'", log):
+                  sys.exit(f"ERROR: regenerated {f} failed to compile cleanly")
+              found = re.findall(r"depends on axioms: \[([^\]]*)\]", log)
+              if len(found) < 3:
+                  sys.exit(f"ERROR: missing #print axioms output in regenerated {f}")
+              for group in found:
+                  axioms = {a.strip() for a in group.split(",") if a.strip()}
+                  if not axioms.issubset(allowed):
+                      sys.exit(f"ERROR: non-standard axioms in regenerated {f}: {axioms - allowed}")
+          print("Regenerated MATPOWER and robust-box certificates compile with standard axioms.")
+          PY2
 
       - name: Verify exact-rational SOS witnesses and deterministic tree regeneration
         run: |
