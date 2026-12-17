@@ -89,6 +89,25 @@ python3 scripts/n_minus_1_comparison.py  # analytic same-mode generation-trip co
 
 A falsification pass that finds no counterexample is not a proof; only the emitted Lean file, once it compiles, is a check.
 
+## Reproducing the Paper's Numbers
+
+One command regenerates the manuscript's table numbers, key in-text numbers and figures, and compares every number with the value printed in `paper/marcus_2026_projective_lyapunov_microgrids.tex`:
+
+```bash
+pip install --no-deps -r requirements.lock      # pinned versions (CPython 3.13.18)
+python scripts/reproduce_all.py                 # about 45 s; add --full to rerun the slow family sweep
+# or, in a clean container:
+docker build -t plm-reproduce . && docker run --rm -v "$PWD/results/reproduce:/work/results/reproduce" plm-reproduce
+```
+
+It runs the fast generator scripts (logs in `results/reproduce/logs/`), draws the five figures into `results/reproduce/figures/` (`scripts/figures/*.py`; `paper/*.png` is not overwritten), and runs `scripts/paper_numbers.py`, which writes:
+
+- `results/reproduce/paper_numbers.csv`: one row per number, with the tex line, printed value, regenerated value, source and status;
+- `results/reproduce/inventory.md`: every number and figure with its generator;
+- `results/reproduce/summary.txt`: counts per status, mismatches, wall time and package versions.
+
+Status values: `matched` (rounds to the printed value at its last digit), `mismatched`, `superseded` (degree-4 SOS numbers, now taken from `results/sos_deg4/`), `no generator` (no script produces it and it is not recomputed), `machine-dependent` (CBF latency, recorded but not compared), `not run`. The exit status is nonzero when any number mismatches. Closed-form numbers (areas, volumes, ceilings, ratios) are computed from the certificate data; a few numbers that no script produced (Bregman and energy sublevel areas, RK4 true-RoA grids, outward normal flow, the $\mathcal{S}_{\mathrm{sym}}$ clearing-time ceilings) are recomputed numerically in `paper_numbers.py` from the definitions stated in the paper. These are numerical checks, not proofs. The slow generators (`certificate_family_sweep.py`; the degree-4 SOS baseline) are not rerun by default; their committed outputs in `results/` are read. Fast checks: `python -m unittest tests.test_paper_numbers -v`.
+
 ## License
 
 Released under the [MIT License](LICENSE).
