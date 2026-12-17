@@ -378,7 +378,7 @@ In \texttt{LossyRingCertificate.lean}, all 7 S-lemma SOS identities, \texttt{ome
 Classical Bregman--Cosine Energy & --- & --- & --- & Does not exist ($G = \frac{2}{5} > 0$, non-gradient) \\
 Nagumo $\ell_\infty$ Polytopic Invariance & --- & --- & --- & Fails ($\dot u_1 - \dot u_2 = +0.0970 > 0$ on $\partial\mathcal{S}$) \\
 Single-Quadratic Ceiling ($\mathcal{S}_{\mathrm{sym}}$) & $\frac{3\pi}{20} \approx 0.4712$ & $10.91\%$ & $0.00\%$ & Paper Thm~\ref{thm:quad_obstruction}/Cor~\ref{cor:ceilings} \\
-Degree-4 SOS (best found, 15 params) & $2.0377$ & $47.17\%$ & $+332.41\%$ & Seeded DE over PD Gram matrices (grid check; \texttt{sos\_deg4\_baseline.py}) \\
+Degree-4 SOS (best found, 15 params) & $2.0377$ & $47.17\%$ & $+332.40\%$ & Seeded DE over PD Gram matrices (grid check; \texttt{sos\_deg4\_baseline.py}) \\
 \textbf{Projective ($V_3$, 6 params)} & $\mathbf{3.3245}$ & $\mathbf{76.95\%}$ & $\mathbf{+605.47\%}$ & \textbf{Lean~4 RoA proved} ({\footnotesize\texttt{benchmark3\_roa\_theorem}}; $+63.2\%$ vs.\ deg-4 SOS) \\
 \bottomrule
 \end{tabularx}
@@ -387,7 +387,7 @@ Degree-4 SOS (best found, 15 params) & $2.0377$ & $47.17\%$ & $+332.41\%$ & Seed
 \begin{figure}[!htbp]
 \centering
 \includegraphics[width=0.78\textwidth]{lossy_ring_envelope_comparison.png}
-\caption{Benchmark 3 phase space $(u_1, u_2)$ for the 3-bus lossy heterogeneous distribution ring ($R/X = 0.4$, $D = (\frac{1}{2}, 2, 1)$) in mirrored coordinates, $u^* = (0.9, 0.2)$. Red boundary markers near $(0, -1.2)$ show where Nagumo $\ell_\infty$ invariance fails ($\dot{u} \cdot n > 0$). The standard lossless energy construction does not apply, every symmetric quadratic is capped at $10.91\%$, and an earlier 15-parameter degree-4 SOS candidate (dashed blue, $44.09\%$) pinches into a non-convex region; the best candidate from the committed search covers $47.17\%$. The Lean-4-verified 6-parameter projective rational envelope $\Omega_{c_3}$ (solid green) certifies $76.95\%$ of $\mathcal{S}$ ($7.05\times$ quadratic ceiling, $1.63\times$ the best degree-4 SOS candidate found).}
+\caption{Benchmark 3 phase space $(u_1, u_2)$ for the 3-bus lossy heterogeneous distribution ring ($R/X = 0.4$, $D = (\frac{1}{2}, 2, 1)$) in mirrored coordinates, $u^* = (0.9, 0.2)$. Red boundary markers near $(0, -1.2)$ show where Nagumo $\ell_\infty$ invariance fails ($\dot{u} \cdot n > 0$). The standard lossless energy construction does not apply, every symmetric quadratic is capped at $10.91\%$, and the degree-4 candidate from the committed search (dashed blue, $47.17\%$, grid-checked, \texttt{results/sos\_deg4/}) is non-convex. The Lean-4-verified 6-parameter projective rational envelope $\Omega_{c_3}$ (solid green) certifies $76.95\%$ of $\mathcal{S}$ ($7.05\times$ quadratic ceiling, $1.63\times$ the best degree-4 SOS candidate found).}
 \label{fig:bench3}
 \end{figure}
 
@@ -462,7 +462,7 @@ Instead of branching on 4D boxes, \texttt{SOSReflect.lean} establishes a complet
 Classical Bregman--Cosine Energy & --- & --- & --- & Does not exist ($G = \frac{2}{5} > 0$, non-gradient) \\
 Nagumo $\ell_\infty$ Polytopic Invariance & --- & --- & --- & Fails (outward flow $\approx +0.96 > 0$, sampled on $\partial\mathcal{S}$) \\
 4D Single-Quadratic Ceiling ($\mathcal{S}_{\mathrm{sym}}$) & $0.8394$ & $4.22\%$ & $0.00\%$ & Paper Thm~\ref{thm:quad_obstruction} upper bound ($\frac{\pi^2}{32}\cdot 2.7216$) \\
-4D Degree-4 Polynomial Baseline & $0.9511$ & $4.79\%$ & $+13.30\%$ & Ring-Laplacian $Q_4$ + cubic/quartic tilt (numerical) \\
+4D Degree-4 Polynomial Baseline & $0.9511$ & $4.79\%$ & $+13.31\%$ & Ring-Laplacian $Q_4$ + cubic/quartic tilt (numerical) \\
 \textbf{Projective ($V_4$, 4D Pure SOS)} & $\mathbf{1.4437}$ & $\mathbf{7.26\%}$ & $\mathbf{+71.99\%}$ & \textbf{Lean~4 RoA proved} ({\footnotesize\texttt{benchmark4\_roa\_theorem}}; Degree-6 Putinar SOS) \\
 Composite 4-Projective Union ($\bigcup_{m=1}^4 \Omega_m$) & $1.5488$ & $7.79\%$ & $+84.51\%$ & Union of the Lean-certified $\Omega_{c_4}$ and 3 tilted ellipsoids whose decay is only sampled (numerical, not a certificate) \\
 Safe-convergence fraction (MC, fixed-step RK4 to $t{=}12$, $N{=}50{,}000$) & $19.6113$ & $98.69\%$ & --- & Numerical reference ($95\%$ CI: $[98.59\%, 98.79\%]$) \\

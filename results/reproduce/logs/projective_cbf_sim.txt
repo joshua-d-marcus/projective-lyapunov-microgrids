@@ -1,0 +1,4 @@
+=== Projective CBF Safety Filter Benchmark (2D lossy GFM inverter of ProjectiveCBFInverter.lean) ===
+[Unfiltered u_nom] max |u| = 1.7054 rad (limit 1.2000) | min E = -2.4602 | SAFE = False
+[Projective CBF]   max |u| = 0.9994 rad (limit 1.2000) | min E = 0.002167 >= 0 | SAFE = True
+  Interventions: 1859/4000 steps | Latency: mean = 2.10 us, p99 = 3.96 us

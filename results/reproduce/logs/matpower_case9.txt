@@ -1,0 +1,15 @@
+=== Chordal Network Importer: case9_radial (N=9 buses, |E|=8 branches) ===
+[CHORDAL] treewidth = 1, cliques = 8, fill_in = 0, is_tree = True
+[SYNTH] d = 8, w0 = 2, c = 1/5, L_min = 1/5 > 0
+  clique 0: bus 1->parent 0 | u*=753/2500 | G/B=272/777 | q=1 | 1D-Deg6 SOS margin=1.340047e+00
+  clique 1: bus 5->parent 0 | u*=349/10000 | G/B=272/777 | q=1 | 1D-Deg6 SOS margin=2.929616e-01
+  clique 2: bus 6->parent 0 | u*=349/10000 | G/B=272/777 | q=1 | 1D-Deg6 SOS margin=2.929616e-01
+  clique 3: bus 7->parent 0 | u*=349/10000 | G/B=272/777 | q=1 | 1D-Deg6 SOS margin=2.929616e-01
+  clique 4: bus 8->parent 0 | u*=349/10000 | G/B=272/777 | q=1 | 1D-Deg6 SOS margin=2.929616e-01
+  clique 5: bus 2->parent 1 | u*=347/5000 | G/B=272/777 | q=1 | 1D-Deg6 SOS margin=3.178458e-01
+  clique 6: bus 3->parent 1 | u*=261/5000 | G/B=272/777 | q=1 | 1D-Deg6 SOS margin=3.055714e-01
+  clique 7: bus 4->parent 1 | u*=261/5000 | G/B=272/777 | q=1 | 1D-Deg6 SOS margin=3.055714e-01
+[EMITTED LEAN 4] Wrote chordal-sparse certificate to: /tmp/tmp4avyz7rf/Case9RadialAutoCert.lean
+
+--- residual line of the emitted Lean file ---
+have max residual 2.065e-04 p.u. (accepted tolerance 0.001 p.u.).

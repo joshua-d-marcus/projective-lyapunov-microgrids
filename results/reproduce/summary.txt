@@ -1,0 +1,10 @@
+paper_numbers: 329 numbers -> results/reproduce/paper_numbers.csv
+  matched            319
+  mismatched         0
+  superseded         0
+  no generator       6
+  machine-dependent  4
+  not run            0
+
+comparison 16.0 s; total wall time 46.4 s
+python 3.13.18 on Linux-6.18.44-fc-v2771-x86_64-with-glibc2.39; numpy 2.5.5, scipy 1.18.1, matplotlib 3.11.2, cvxpy 1.9.4

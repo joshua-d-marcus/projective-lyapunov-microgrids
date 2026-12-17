@@ -1,0 +1,43 @@
+==========================================================================
+PART 1: BENCHMARK 4 (4D 5-BUS LOSSY RING) BASELINES & COMPOSITE ENVELOPE
+==========================================================================
+[1A] True Safe 4D RoA (MC RK4, N=50000):
+     Fraction of S = 98.69% (95% CI: [98.59%, 98.79%])
+     4D Volume     = 19.6113 (out of Vol_4(S) = 19.8720)
+[1B] 4D Degree-4 Polynomial Lyapunov Baseline (ring-Laplacian Q4 + cubic/quartic tilt):
+     Fraction of S = 4.79% (Vol_4 = 0.9511, cfg=(2.0, 0.35, 0.15631169191958397))
+[1C] Composite 4-Certificate Projective Union (Union_{m=1}^4 Omega_m):
+     - V4 (Lean kernel-verified) : c=0.1600, exact Vol_4=1.4437 (7.26% of S)
+     - V4_b (z2/z3 expanded)     : c=0.1009, exact Vol_4=0.5602 (2.82% of S)
+     - V4_c (z4-neg shifted)     : c=0.0862, exact Vol_4=0.3658 (1.84% of S)
+     - V4_d (z1-z2 tightened)    : c=0.1353, exact Vol_4=0.8758 (4.41% of S)
+     => Composite Union Vol_4 = 1.5488 (7.79% of S, 1.85x 4D quad ceiling, 1.07x single V4)
+     Elapsed: 5.6 s
+
+==========================================================================
+PART 2: CLEARING TIMES ALONG PRESCRIBED FAULT-ON PATHS (numerical)
+==========================================================================
+
+--- Benchmark 6 (2D hybrid current-limited GFM, x* = (0.8, 0)) ---
+  Path: Forward path (electrical output zero)
+    Same-Q quadratic exit     : 65.7 ms
+    S_sym (quadratic ceiling) : 159.5 ms
+    Projective Omega_6 exit   : 91.6 ms  [0.57x S_sym]
+    Simulated survival (RK45) : 120.9 ms
+  Path: Reverse path (mechanical input zero, no transfer)
+    Same-Q quadratic exit     : 65.7 ms
+    S_sym (quadratic ceiling) : 159.5 ms
+    Projective Omega_6 exit   : 433.9 ms  [2.72x S_sym]
+    Simulated survival (RK45) : 599.1 ms
+
+--- Benchmark 5 (4D 3-machine lossy Kron-reduced model, R/X = 0.4) ---
+  Path: Forward path at machine 1 (+0.6 P1*)
+    Same-Q quadratic exit     : 48.8 ms
+    S_sym (quadratic ceiling) : 103.5 ms
+    Projective Omega_5 exit   : 67.6 ms  [0.65x S_sym]
+    Simulated survival (RK45) : 83.9 ms
+  Path: Reverse path (-0.8 P1*, -0.3 P1*, no transfer)
+    Same-Q quadratic exit     : 32.6 ms
+    S_sym (quadratic ceiling) : 85.9 ms
+    Projective Omega_5 exit   : 132.9 ms  [1.55x S_sym]
+    Simulated survival (RK45) : 301.4 ms
