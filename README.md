@@ -41,7 +41,7 @@ Areas, ratios and percentages below are computed outside Lean (see the paper and
 | Bench. 6 `HybridCurrentLimitGFM.lean` | 2 | current-limited GFM, $u_{\mathrm{sat}} = 1.0$ (Filippov) | 3.1758 (55.13%) | 2.11× | two-mode Putinar SOS | `benchmark6_hybrid_roa_theorem` |
 | Bench. 7 `NineBusSparseSOS.lean` | 8 | 9-bus lossy radial network | 1.0932 (0.0993%) | 1.26× | chordal-sparse SOS | `benchmark7_9bus_roa_theorem` |
 | Ext. `CoupledPQVfCert.lean` | 3 | coupled P–Q–V–f GFM, $\lvert V-1\rvert \le 0.1$ | 0.1573 (13.65%) | see paper | degree-6 Putinar SOS | `coupled_pqvf_roa_theorem` |
-| Ext. `NMinus1ContingencyCert.lean` | 2 | one envelope for intact + three line-outage modes | 0.8958 (20.74%) | 0.70× (area) | four-mode degree-6 SOS | `n_minus_1_simultaneous_roa_theorem` |
+| Ext. `NMinus1ContingencyCert.lean` | 2 | one envelope for intact + three line-outage modes | 0.8958 (20.74%) | n/a (a centred quadratic certified analytically does slightly better: 103.85 vs 98.09 ms generation-trip entry limit) | four-mode degree-6 SOS | `n_minus_1_simultaneous_roa_theorem` |
 | Ext. `RobustParameterCert.lean` | 2 | ±10% damping × ±5% susceptance box | — | — | vertex polynomial certificates (see trust boundary) | none |
 | Ext. `ProjectiveCBF.lean` | — | closed-form CBF projection | — | — | generic lemmas (see trust boundary) | none |
 
