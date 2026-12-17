@@ -87,7 +87,8 @@ def main():
     # only read for its residual line; the repository's Case9RadialAutoCert.lean is untouched.
     with tempfile.TemporaryDirectory() as tmp:
         lean = os.path.join(tmp, "Case9RadialAutoCert.lean")
-        proc_argv = ["scripts/projective_verify.py", "--matpower", "examples/case9_radial.m", "--emit-lean", lean]
+        proc_argv = ["scripts/projective_verify.py", "--matpower", "examples/case9_radial.m",
+                     "--network-model", "decoupled", "--emit-lean", lean]
         log = os.path.join(LOGS, "matpower_case9.txt")
         rc, _ = run("projective_verify --matpower case9", proc_argv, log)
         if rc:

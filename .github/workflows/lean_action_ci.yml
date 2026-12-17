@@ -32,6 +32,9 @@ jobs:
       - name: Python regression tests (v5.1 findings)
         run: python3 -m unittest discover -s tests -v
 
+      - name: Recompute the coupled feeder boundary and operating limits
+        run: python3 scripts/check_case9_boundary.py
+
       - name: Fetch Mathlib cache, build Lean 4 proofs, and enforce axiom audit
         run: |
           # Without pipefail the step takes tee's exit code, so a failed build passes.
@@ -98,6 +101,11 @@ jobs:
               "DroopMicrogrid.SolutionExistence.n_minus_1_solution_exists",
               "DroopMicrogrid.AutoChordalCert_case9_radial.auto_net_solution_exists",
               "DroopMicrogrid.RobustBoxSineCert.robust_box_solution_exists",
+              "DroopMicrogrid.Case9Coupled.witness_boundary",
+              "DroopMicrogrid.Case9Coupled.boundaryRate_neg",
+              "DroopMicrogrid.Case9Coupled.coupled_boundary_derivative",
+              "DroopMicrogrid.Case9Coupled.immediate_exit",
+              "DroopMicrogrid.Case9Coupled.exists_exiting_solution",
           ]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for thm in expected:
@@ -110,6 +118,9 @@ jobs:
           print(f"All {len(expected)} audited Lean 4 theorems use only standard axioms.")
           PY
 
+      - name: Verify the coupled derivative theorem signatures
+        run: python3 tests/check_case9_lean.py
+
       - name: Regenerate the MATPOWER and robust-box certificates and compile the regenerated files
         run: |
           # lake build above compiled the committed files. Here the pipeline regenerates both
@@ -118,7 +129,7 @@ jobs:
           # emitted rationals) may differ from the committed ones; both versions must prove.
           set -o pipefail
           mkdir -p /tmp/regen
-          python3 scripts/projective_verify.py --matpower examples/case9_radial.m --emit-lean /tmp/regen/Case9RadialAutoCert.lean | tee gen.log
+          python3 scripts/projective_verify.py --matpower examples/case9_radial.m --network-model decoupled --emit-lean /tmp/regen/Case9RadialAutoCert.lean | tee gen.log
           python3 scripts/projective_verify.py examples/gfm_lossy_valid.json --robust-box 9/5,11/5,19/20,21/20 --emit-lean /tmp/regen/RobustBoxSineCert.lean | tee robust_gen.log
           for f in Case9RadialAutoCert RobustBoxSineCert; do
             if diff -q "$f.lean" "/tmp/regen/$f.lean" >/dev/null; then echo "$f: regenerated file identical to committed file"; else echo "$f: regenerated file differs from committed file (solver rounding); compiling it"; fi

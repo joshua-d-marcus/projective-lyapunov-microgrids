@@ -13,6 +13,7 @@ V(e) = (e^T Q e) / (1 - w^T e) <= c (or polynomial certificate with w = 0), this
 
 Usage:
   python3 scripts/projective_verify.py spec.json [--emit-lean OutFile.lean] [--eps 0.005] [--skip-sos]
+  python3 scripts/projective_verify.py (--matpower case.m | --pypsa-dir dir) --network-model decoupled
 """
 
 import argparse
@@ -1414,23 +1415,45 @@ end {module_ns}
 # CLI Entry Point
 # ---------------------------------------------------------------------------
 
+class _StoreOnce(argparse.Action):
+    """Reject repeated options so a later value cannot override an earlier choice."""
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        if getattr(namespace, self.dest) is not None:
+            parser.error(f"{option_string} may only be specified once")
+        if not values:
+            parser.error(f"{option_string} requires a nonempty value")
+        setattr(namespace, self.dest, values)
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Push-Button Generic Projective Rational Lyapunov Verifier & Lean 4 Emitter")
-    parser.add_argument("spec_json", nargs="?", default=None, help="Path to JSON network + candidate certificate specification")
-    parser.add_argument("--matpower", dest="matpower", default=None, help="Path to MATPOWER .m case file (radial/tree network)")
-    parser.add_argument("--pypsa-dir", dest="pypsa_dir", default=None, help="Path to PyPSA CSV directory (buses.csv, lines.csv, generators.csv)")
-    parser.add_argument("--emit-lean", dest="emit_lean", default=None, help="Output path for auto-generated Lean 4 certificate")
-    parser.add_argument("--eps", type=str, default="1/500", help="Target quadratic decay rate eps (rational string, default 1/500)")
+    parser = argparse.ArgumentParser(allow_abbrev=False,
+                                     description="Push-Button Generic Projective Rational Lyapunov Verifier & Lean 4 Emitter")
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("spec_json", nargs="?", help="Path to JSON network + candidate certificate specification")
+    source.add_argument("--matpower", action=_StoreOnce, help="Path to MATPOWER .m case file (radial/tree network)")
+    source.add_argument("--pypsa-dir", action=_StoreOnce, help="Path to PyPSA CSV directory (buses.csv, lines.csv, generators.csv)")
+    parser.add_argument("--network-model", action=_StoreOnce, choices=("coupled", "decoupled"),
+                        help="Network imports require explicit decoupled surrogate opt-in. Coupled dynamics are unsupported.")
+    parser.add_argument("--emit-lean", action=_StoreOnce, help="Output path for auto-generated Lean 4 certificate")
+    parser.add_argument("--eps", action=_StoreOnce, help="JSON target quadratic decay rate eps (rational string, default 1/500)")
     parser.add_argument("--skip-sos", action="store_true", help="Run S-lemma + falsification only (skip SDP synthesis)")
-    parser.add_argument("--robust-box", dest="robust_box", default=None,
+    parser.add_argument("--robust-box", action=_StoreOnce,
                         help="D_lo,D_hi,B_lo,B_hi: emit a robust-box Lean module (with --emit-lean) for the spec's model")
     args = parser.parse_args()
 
     if args.matpower or args.pypsa_dir:
+        if args.network_model != "decoupled":
+            parser.error("Certification of coupled network dynamics is unsupported. "
+                         "Use --network-model decoupled for the normalized per-branch surrogate.")
+        if args.skip_sos or args.robust_box is not None or args.eps is not None:
+            parser.error("--skip-sos, --robust-box and --eps require a JSON specification")
+        print("[WARNING] Using the normalized decoupled per-branch surrogate. "
+              "Shared-bus coupling is omitted. Generator and line limits are unchecked.")
         import network_import as ni
         net = ni.parse_matpower_m(args.matpower) if args.matpower else ni.parse_pypsa_dir(args.pypsa_dir)
         print(f"=== Chordal Network Importer: {net['name']} (N={net['n_bus']} buses, |E|={len(net['edges'])} branches) ===")
-        synth = ni.synthesize_chordal_network(net)
+        synth = ni.synthesize_chordal_network(net, model=args.network_model)
         dec = synth["decomp"]
         print(f"[CHORDAL] treewidth = {dec['treewidth']}, cliques = {len(dec['cliques'])}, fill_in = {dec['fill_edges']}, is_tree = {dec['is_tree']}")
         print(f"[SYNTH] d = {synth['d']}, w0 = {synth['w0']}, c = {synth['c']}, L_min = {synth['L_lb']} > 0")
@@ -1438,12 +1461,14 @@ def main():
             br = bc["branch"]
             print(f"  clique {k}: bus {br['bus']}->parent {br['parent']} | u*={br['u_star']} | G/B={br['G_rat']} | q={bc['q']} | 1D-Deg6 SOS margin={bc['sos']['margin']:.6e}")
         if args.emit_lean:
-            out_p = ni.emit_lean_chordal(net, synth, args.emit_lean)
+            out_p = ni.emit_lean_chordal(net, synth, args.emit_lean, model=args.network_model)
             print(f"[EMITTED LEAN 4] Wrote chordal-sparse certificate to: {out_p}")
         return
 
     if not args.spec_json:
-        parser.error("Provide either spec_json, --matpower <.m>, or --pypsa-dir <dir>")
+        parser.error("spec_json requires a nonempty path")
+    if args.network_model is not None:
+        parser.error("--network-model requires --matpower or --pypsa-dir")
 
     with open(args.spec_json) as f:
         data = json.load(f)
@@ -1477,7 +1502,7 @@ def main():
         print("[INFO] Skipping Putinar SOS synthesis (--skip-sos).")
         sys.exit(0)
 
-    eps = to_frac(args.eps)
+    eps = to_frac(args.eps if args.eps is not None else "1/500")
     if args.robust_box:
         if not args.emit_lean:
             parser.error("--robust-box needs --emit-lean")
