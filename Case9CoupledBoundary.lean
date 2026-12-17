@@ -126,23 +126,9 @@ theorem exists_exiting_solution :
       ∀ᶠ t in 𝓝[>] (0 : ℝ), ¬ inOmegaNet (φ t) := by
   have hf : ContDiff ℝ 1 coupledField := by
     refine contDiff_pi.2 fun i => ?_
-    fin_cases i
-    · change ContDiff ℝ 1 (fun e : RD => hub e)
-      norm_num [hub, flow] <;> fun_prop
-    · change ContDiff ℝ 1 (fun e : RD => 1 / 10 - flow (349 / 10000 + e 1))
-      norm_num [flow] <;> fun_prop
-    · change ContDiff ℝ 1 (fun e : RD => 1 / 10 - flow (349 / 10000 + e 2))
-      norm_num [flow] <;> fun_prop
-    · change ContDiff ℝ 1 (fun e : RD => 1 / 10 - flow (349 / 10000 + e 3))
-      norm_num [flow] <;> fun_prop
-    · change ContDiff ℝ 1 (fun e : RD => 1 / 10 - flow (349 / 10000 + e 4))
-      norm_num [flow] <;> fun_prop
-    · change ContDiff ℝ 1 (fun e : RD => 1 / 5 - flow (347 / 5000 + e 5) - hub e)
-      norm_num [hub, flow] <;> fun_prop
-    · change ContDiff ℝ 1 (fun e : RD => 3 / 20 - flow (261 / 5000 + e 6) - hub e)
-      norm_num [hub, flow] <;> fun_prop
-    · change ContDiff ℝ 1 (fun e : RD => 3 / 20 - flow (261 / 5000 + e 7) - hub e)
-      norm_num [hub, flow] <;> fun_prop
+    -- Both the admittance denominator and each damping are constants.
+    fin_cases i <;> norm_num [coupledField, hub, flow] <;>
+      simp only [div_eq_mul_inv] <;> fun_prop
   obtain ⟨φ, h0, ε, hε, hφ⟩ :=
     exists_forall_hasDerivAt_Ioo_eq_of_contDiffAt (x₀ := witness) 0 hf.contDiffAt
   have hv := hφ 0 ⟨by linarith, by linarith⟩

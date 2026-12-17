@@ -38,7 +38,7 @@ See the [claims index](CLAIMS.md) and [open problems](open_problems.md) for the 
 [Case9CoupledBoundary.lean](Case9CoupledBoundary.lean) tests the same `E_net`
 with the file injections and impedances, unit voltages, a fixed bus 1,
 and positive damping D₂ = 0.1 and D₃…D₉ = 1. The damping is an explicit
-choice. For any supplied path with the specified instantaneous velocities
+choice absent from the MATPOWER file. For any supplied path with the specified instantaneous velocities
 at `witness`, `immediate_exit` states that the path starts on the boundary
 and lies outside for every sufficiently small positive time increment.
 The theorem `exists_exiting_solution` constructs a local solution

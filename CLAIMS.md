@@ -13,7 +13,8 @@ The table records module and theorem names for individual instances.
 
 ## Coupled feeder transfer test
 
-For the [specified damping and field](open_problems.md), `witness_boundary`
+For the [coupled field](open_problems.md) with bus 1 fixed, D₂ = 1/10
+and D₃ through D₉ equal to one, `witness_boundary`
 and `boundaryRate_neg` in Case9CoupledBoundary.lean give E = 0 at
 e = (6, 0, 0, 0, 0, 2, 3, 4)/25 and a
 directional derivative below −1/125. The conditional theorems
