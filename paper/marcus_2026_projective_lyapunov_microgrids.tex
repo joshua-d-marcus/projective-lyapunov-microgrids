@@ -68,7 +68,7 @@
 \noindent
 Certifying large Regions of Attraction (RoA) inside hard phase-angle and frequency limits ($|\theta_i - \theta_j| \le \gamma_{\max} < \pi/2$) near heavily loaded equilibria is a central bottleneck in transient stability analysis for inverter-based microgrids. We first prove a dimension-free \emph{Universal Quadratic Obstruction}: because every quadratic sublevel set is centrally symmetric about the equilibrium $x^*$, any quadratic Lyapunov certificate inscribed in a bounded safe polytope $\mathcal{S}$ is trapped inside the symmetrized intersection $\mathcal{S}_{\mathrm{sym}}(x^*) = \mathcal{S} \cap (2x^* - \mathcal{S})$, whose width along every active face collapses linearly to zero as that face approaches saturation.
 
-To break this symmetry barrier while preserving exact convex-ellipsoidal geometry, we synthesize \emph{Projective Rational Lyapunov Functions} $V(x) = \frac{\Delta x^\top Q \Delta x}{1 - w^\top \Delta x}$ by coupling exact rational S-lemma containment with Putinar and chordal-sparse Positivstellensatz certificates, verified inside the Lean~4 theorem prover. Across seven microgrid benchmarks spanning $d = 2$ to $d = 8$ dimensions---including lossy second-order multi-machine networks, a hybrid current-limited grid-forming inverter across discontinuous saturation, and an 8D 9-bus radial substation---projective certificates achieve up to $7.05\times$ the universal quadratic ceiling and $+45\%$--$75\%$ larger area than the best degree-4 sum-of-squares polynomials found by a multi-seed differential-evolution search, while exceeding the universal quadratic Critical Clearing Time ceiling by $2.72\times$ (2D) and $1.55\times$ (4D) on simulated generation-trip disturbances. Extending the framework to coupled $P$--$Q$--$V$--$f$ voltage--angle dynamics, automated MATPOWER chordal synthesis for a decoupled per-branch model, a closed-form Control Barrier Function safety filter, and simultaneous $N-1$ contingency certification under post-fault re-dispatch, all 28 Lean modules build without \texttt{sorry} or \texttt{native\_decide} on Lean's three standard axioms. For the smooth benchmarks Lean also proves that a solution exists from every point of the certified region; for the hybrid inverter and the CBF closed loop the solution remains a hypothesis. All areas, clearing times and latencies are computed numerically outside Lean.
+To break this symmetry barrier while preserving exact convex-ellipsoidal geometry, we synthesize \emph{Projective Rational Lyapunov Functions} $V(x) = \frac{\Delta x^\top Q \Delta x}{1 - w^\top \Delta x}$ by coupling exact rational S-lemma containment with Putinar and chordal-sparse Positivstellensatz certificates, verified inside the Lean~4 theorem prover. Across seven microgrid benchmarks spanning $d = 2$ to $d = 8$ dimensions---including lossy second-order multi-machine networks, a hybrid current-limited grid-forming inverter across discontinuous saturation, and an 8D 9-bus radial substation---projective certificates achieve up to $7.05\times$ the universal quadratic ceiling and $+10\%$--$63\%$ larger area than the best degree-4 sum-of-squares polynomials found by a seeded differential-evolution search (grid-checked candidates, not certificates), while exceeding the universal quadratic Critical Clearing Time ceiling by $2.72\times$ (2D) and $1.55\times$ (4D) on simulated generation-trip disturbances. Extending the framework to coupled $P$--$Q$--$V$--$f$ voltage--angle dynamics, automated MATPOWER chordal synthesis for a decoupled per-branch model, a closed-form Control Barrier Function safety filter, and simultaneous $N-1$ contingency certification under post-fault re-dispatch, all 28 Lean modules build without \texttt{sorry} or \texttt{native\_decide} on Lean's three standard axioms. For the smooth benchmarks Lean also proves that a solution exists from every point of the certified region; for the hybrid inverter and the CBF closed loop the solution remains a hypothesis. All areas, clearing times and latencies are computed numerically outside Lean.
 \end{abstract}
 
 \section{Introduction}
@@ -265,8 +265,8 @@ High-resolution 4th-order Runge--Kutta simulation ($\Delta t = 0.02$, $T = 12.0$
 Bregman--Cosine Sublevel ($V_{\mathrm{Breg}}$) & $0.2012$ & $4.66\%$ & $-57.31\%$ & Analytical sublevel baseline \\
 Single-Quadratic Ceiling ($\mathcal{S}_{\mathrm{sym}}$) & $\frac{3\pi}{20} \approx 0.4712$ & $10.91\%$ & $0.00\%$ & Paper Thm~\ref{thm:quad_obstruction}/Cor~\ref{cor:ceilings} \mbox{(box bounds in Lean: {\footnotesize\texttt{symmetrized\_obstruction}})} \\
 Degree-4 SOS (V--s SDP, CVXPY/CLARABEL) & $0.3307$ & $7.66\%$ & $-29.82\%$ & Standard alternating SOS SDP baseline \\
-Degree-4 SOS (best found, 15 params) & $1.8544$ & $42.93\%$ & $+293.55\%$ & Multi-seed DE over PD Gram matrices (nonlinear grid) \\
-\textbf{Projective ($V_{\mathrm{proj}}$, 6 params)} & $\mathbf{2.6948}$ & $\mathbf{62.38\%}$ & $\mathbf{+471.85\%}$ & \textbf{Lean~4 RoA proved} ({\footnotesize\texttt{benchmark1\_roa\_theorem}}; $+45.3\%$ vs.\ deg-4 SOS) \\
+Degree-4 SOS (best found, 15 params) & $1.9809$ & $45.85\%$ & $+320.35\%$ & Seeded DE over PD Gram matrices (grid check; \texttt{sos\_deg4\_baseline.py}) \\
+\textbf{Projective ($V_{\mathrm{proj}}$, 6 params)} & $\mathbf{2.6948}$ & $\mathbf{62.38\%}$ & $\mathbf{+471.85\%}$ & \textbf{Lean~4 RoA proved} ({\footnotesize\texttt{benchmark1\_roa\_theorem}}; $+36.0\%$ vs.\ deg-4 SOS) \\
 \midrule
 True Safe RoA (RK4 / $\ell_\infty$-invariance) & $4.3200$ & $100.00\%$ & $+816.73\%$ & $\mathcal{S}$ itself is positively invariant on 1st-order model \\
 \bottomrule
@@ -321,8 +321,8 @@ All four box faces and the denominator positivity margin $L_2(\delta, \omega) \g
 Classical Energy ($E(\delta,\omega)$) & $0.1951$ & $3.39\%$ & $-82.75\%$ & Analytical sublevel baseline \\
 Single-Quadratic Ceiling ($\mathcal{S}_{\mathrm{sym}}$) & $\frac{9\pi}{25} \approx 1.1310$ & $19.63\%$ & $0.00\%$ & Paper Thm~\ref{thm:quad_obstruction}/Cor~\ref{cor:ceilings} \mbox{(box bounds in Lean: {\footnotesize\texttt{symmetrized\_obstruction\_2nd}})} \\
 Degree-4 SOS (V--s SDP, CVXPY/CLARABEL) & $0.7473$ & $12.97\%$ & $-33.92\%$ & Standard alternating SOS SDP baseline \\
-Degree-4 SOS (best found, 15 params) & $1.5827$ & $27.48\%$ & $+39.94\%$ & Multi-seed DE over PD Gram matrices (nonlinear grid) \\
-\textbf{Projective ($V_2$, 6 params)} & $\mathbf{2.4615}$ & $\mathbf{42.73\%}$ & $\mathbf{+117.65\%}$ & \textbf{Lean~4 RoA proved} ({\footnotesize\texttt{benchmark2\_roa\_theorem}}; $+55.5\%$ vs.\ deg-4 SOS) \\
+Degree-4 SOS (best found, 15 params) & $2.2453$ & $38.98\%$ & $+98.53\%$ & Seeded DE over PD Gram matrices (grid check; \texttt{sos\_deg4\_baseline.py}) \\
+\textbf{Projective ($V_2$, 6 params)} & $\mathbf{2.4615}$ & $\mathbf{42.73\%}$ & $\mathbf{+117.65\%}$ & \textbf{Lean~4 RoA proved} ({\footnotesize\texttt{benchmark2\_roa\_theorem}}; $+9.6\%$ vs.\ deg-4 SOS) \\
 \midrule
 True Safe RoA (RK4, $160{,}801$ pts) & $5.2560$ & $91.25\%$ & $+364.73\%$ & $8.75\%$ of $\mathcal{S}$ exits $\mathcal{S}$ (Nagumo failure) \\
 \bottomrule
@@ -353,7 +353,7 @@ We study a 3-bus lossy heterogeneous ring with $B = 1$, $G = \frac{2}{5}$ ($R/X 
 where $C_1, C_2$ are fixed so $f(u^*) = 0$. Crucially, unlike Benchmark~1, evaluating the outward normal flow on $\partial\mathcal{S}$ shows that \textbf{Nagumo $\ell_\infty$ polytopic invariance fails}: along the lower-right face $u_1 - u_2 = \frac{6}{5}$ near $(0, -1.2)$, the outward normal component $\dot{u} \cdot n$ reaches $+0.0970 > 0$, pushing trajectories strictly out of $\mathcal{S}$ (Figure~\ref{fig:bench3}).
 
 \paragraph{Exact Rational Projective Certificate vs.\ Degree-4 SOS.}
-By Corollary~\ref{cor:ceilings}, every symmetric quadratic certificate is again capped at $\frac{3\pi}{20} \approx 0.4712$ ($10.91\%$ of $\mathcal{S}$). Searching (multi-seed differential evolution, not a certified global optimum) over 15-parameter positive-definite degree-4 SOS Gram matrices $V_4(z) = m_2(z)^\top (LL^\top) m_2(z)$ (with decay checked on a grid, not proved) finds a best area of $1.9045$ ($44.09\%$ of $\mathcal{S}$); as Figure~\ref{fig:bench3} illustrates, the quartic sublevel set pinches inward into a non-convex kidney shape near the boundary. By contrast, our 6-parameter projective rational certificate
+By Corollary~\ref{cor:ceilings}, every symmetric quadratic certificate is again capped at $\frac{3\pi}{20} \approx 0.4712$ ($10.91\%$ of $\mathcal{S}$). Searching (multi-seed differential evolution, not a certified global optimum) over 15-parameter positive-definite degree-4 SOS Gram matrices $V_4(z) = m_2(z)^\top (LL^\top) m_2(z)$ (with decay checked on a grid, not proved) finds a best area of $2.0377$ ($47.17\%$ of $\mathcal{S}$; \texttt{scripts/sos\_deg4\_baseline.py}, seeds 0--3, results in \texttt{results/sos\_deg4/}); as Figure~\ref{fig:bench3} illustrates for an earlier candidate, the quartic sublevel set pinches inward into a non-convex kidney shape near the boundary. By contrast, our 6-parameter projective rational certificate
 \begin{equation}\label{eq:params3}
 Q_3 = \begin{pmatrix} 1 & -\frac{1}{2} \\[4pt] -\frac{1}{2} & \frac{6}{5} \end{pmatrix}, \qquad
 w_3 = \begin{pmatrix} \frac{7}{2} \\[4pt] -\frac{9}{10} \end{pmatrix}, \qquad
@@ -361,7 +361,7 @@ c_3 = \frac{43}{100} = 0.43,
 \end{equation}
 achieves $\det Q_3 = \frac{19}{20}$, minimum denominator $L_{3,\min} \approx 0.1378$ (proved $\ge \frac{1}{10}$ via S-lemma SOS), tightest face slack $0.007245\text{ rad}$, and exact certified area
 \begin{equation}
-\operatorname{Area}(\Omega_{c_3}) \approx 3.3245 \quad (76.95\% \text{ of } \mathcal{S}, \;\mathbf{7.05\times \text{ quadratic ceiling, } 1.75\times \text{ / } +74.6\% \text{ vs.\ deg-4 SOS}}).
+\operatorname{Area}(\Omega_{c_3}) \approx 3.3245 \quad (76.95\% \text{ of } \mathcal{S}, \;\mathbf{7.05\times \text{ quadratic ceiling, } 1.63\times \text{ / } +63.2\% \text{ vs.\ deg-4 SOS}}).
 \end{equation}
 In \texttt{LossyRingCertificate.lean}, all 7 S-lemma SOS identities, \texttt{omega3\_iff\_sublevel}, \texttt{HasDerivAt} quotient-rule derivatives, Zone~1 Taylor--Lagrange decay ($r_0 = \frac{1}{100}$), and Zone~2 831-leaf sine/cosine interval trees (\texttt{CertTreeLossy.lean}, 4 quadrants) are kernel-verified without unproved assumptions, and \texttt{TrajectoryStability.lean} proves \texttt{benchmark3\_roa\_theorem}.
 
@@ -378,8 +378,8 @@ In \texttt{LossyRingCertificate.lean}, all 7 S-lemma SOS identities, \texttt{ome
 Classical Bregman--Cosine Energy & --- & --- & --- & Does not exist ($G = \frac{2}{5} > 0$, non-gradient) \\
 Nagumo $\ell_\infty$ Polytopic Invariance & --- & --- & --- & Fails (outward flow $+0.0970 > 0$ on $\partial\mathcal{S}$) \\
 Single-Quadratic Ceiling ($\mathcal{S}_{\mathrm{sym}}$) & $\frac{3\pi}{20} \approx 0.4712$ & $10.91\%$ & $0.00\%$ & Paper Thm~\ref{thm:quad_obstruction}/Cor~\ref{cor:ceilings} \\
-Degree-4 SOS (best found, 15 params) & $1.9045$ & $44.09\%$ & $+304.15\%$ & Multi-seed DE over PD Gram matrices (nonlinear grid) \\
-\textbf{Projective ($V_3$, 6 params)} & $\mathbf{3.3245}$ & $\mathbf{76.95\%}$ & $\mathbf{+605.48\%}$ & \textbf{Lean~4 RoA proved} ({\footnotesize\texttt{benchmark3\_roa\_theorem}}; $+74.6\%$ vs.\ deg-4 SOS) \\
+Degree-4 SOS (best found, 15 params) & $2.0377$ & $47.17\%$ & $+332.41\%$ & Seeded DE over PD Gram matrices (grid check; \texttt{sos\_deg4\_baseline.py}) \\
+\textbf{Projective ($V_3$, 6 params)} & $\mathbf{3.3245}$ & $\mathbf{76.95\%}$ & $\mathbf{+605.48\%}$ & \textbf{Lean~4 RoA proved} ({\footnotesize\texttt{benchmark3\_roa\_theorem}}; $+63.2\%$ vs.\ deg-4 SOS) \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -387,12 +387,12 @@ Degree-4 SOS (best found, 15 params) & $1.9045$ & $44.09\%$ & $+304.15\%$ & Mult
 \begin{figure}[!htbp]
 \centering
 \includegraphics[width=0.78\textwidth]{lossy_ring_envelope_comparison.png}
-\caption{Benchmark 3 phase space $(u_1, u_2)$ for the 3-bus lossy heterogeneous distribution ring ($R/X = 0.4$, $D = (1, \frac{1}{2}, 2)$) at $u^* = (0.9, 0.2)$. Red boundary markers near $(0, -1.2)$ show where Nagumo $\ell_\infty$ invariance fails ($\dot{u} \cdot n > 0$). Classical energy does not exist, every symmetric quadratic is capped at $10.91\%$, and globally optimized 15-parameter degree-4 SOS (dashed blue) pinches into a non-convex region covering $44.09\%$. The Lean-4-verified 6-parameter projective rational envelope $\Omega_{c_3}$ (solid green) certifies $76.95\%$ of $\mathcal{S}$ ($7.05\times$ quadratic ceiling, $1.75\times$ degree-4 SOS).}
+\caption{Benchmark 3 phase space $(u_1, u_2)$ for the 3-bus lossy heterogeneous distribution ring ($R/X = 0.4$, $D = (1, \frac{1}{2}, 2)$) at $u^* = (0.9, 0.2)$. Red boundary markers near $(0, -1.2)$ show where Nagumo $\ell_\infty$ invariance fails ($\dot{u} \cdot n > 0$). Classical energy does not exist, every symmetric quadratic is capped at $10.91\%$, and an earlier 15-parameter degree-4 SOS candidate (dashed blue, $44.09\%$) pinches into a non-convex region; the best candidate from the committed search covers $47.17\%$. The Lean-4-verified 6-parameter projective rational envelope $\Omega_{c_3}$ (solid green) certifies $76.95\%$ of $\mathcal{S}$ ($7.05\times$ quadratic ceiling, $1.63\times$ the best degree-4 SOS candidate found).}
 \label{fig:bench3}
 \end{figure}
 
 \paragraph{Why 6-Parameter Projective Rational Functions Beat 15-Parameter Degree-4 SOS.}
-Across all three benchmarks, projective rational functions $V = N/L$ (6 parameters in 2D) outperform the best 15-parameter degree-4 SOS polynomials found by our differential-evolution search by $+45.3\%$ (Benchmark~1), $+55.5\%$ (Benchmark~2), and $+74.6\%$ (Benchmark~3). Because a degree-4 polynomial grows as $O(\|\Delta x\|^4)$ in every direction, pushing a sublevel set asymmetrically away from $x^*$ requires strong cubic terms that distort the level set into non-convex pinched lobes (Figure~\ref{fig:bench3}) and create spurious sign-changes in $\dot{V}$. By contrast, the affine denominator $1 - w^\top \Delta x$ applies a smooth projective dilation that keeps every sublevel set a single convex ellipsoid while tilting the gradient directly away from the saturated boundary faces.
+Across all three benchmarks, projective rational functions $V = N/L$ (6 parameters in 2D) outperform the best 15-parameter degree-4 SOS polynomials found by our seeded differential-evolution search by $+36.0\%$ (Benchmark~1), $+9.6\%$ (Benchmark~2), and $+63.2\%$ (Benchmark~3). These SOS areas are grid estimates of heuristic search results, not certified optima; a better degree-4 polynomial may exist. An earlier, unrecorded search reported smaller SOS areas ($1.8544$, $1.5827$, $1.9045$); the numbers here come from the committed script and can be regenerated. Because a degree-4 polynomial grows as $O(\|\Delta x\|^4)$ in every direction, pushing a sublevel set asymmetrically away from $x^*$ requires strong cubic terms that distort the level set into non-convex pinched lobes (Figure~\ref{fig:bench3}) and create spurious sign-changes in $\dot{V}$. By contrast, the affine denominator $1 - w^\top \Delta x$ applies a smooth projective dilation that keeps every sublevel set a single convex ellipsoid while tilting the gradient directly away from the saturated boundary faces.
 
 
 \clearpage
@@ -620,9 +620,9 @@ Table~\ref{tab:master_summary} consolidates all seven benchmarks, the polytopic 
 \toprule
 \textbf{Benchmark / Module} & \textbf{Dim} & \textbf{Primary Theorem} & \textbf{RoA / Metric} & \textbf{vs.\ Quad Ceiling} & \textbf{Build} \\
 \midrule
-Bench.~1 (\texttt{ProjectiveCertificate}) & 2D & \texttt{benchmark1\_roa\_theorem} & $2.6948$ ($62.38\%$) & $5.72\times$ ($+45.3\%$ SOS) & $77.0\text{ s}$ \\
+Bench.~1 (\texttt{ProjectiveCertificate}) & 2D & \texttt{benchmark1\_roa\_theorem} & $2.6948$ ($62.38\%$) & $5.72\times$ ($+36.0\%$ SOS) & $77.0\text{ s}$ \\
 Bench.~2 (\texttt{SecondOrderCertificate}) & 2D & \texttt{benchmark2\_roa\_theorem} & $2.4615$ ($42.73\%$) & $2.18\times$ ($12.6\times$ energy) & $153.7\text{ s}$ \\
-Bench.~3 (\texttt{LossyRingCertificate}) & 2D & \texttt{benchmark3\_roa\_theorem} & $3.3245$ ($76.95\%$) & $7.05\times$ ($+74.6\%$ SOS) & $116.4\text{ s}$ \\
+Bench.~3 (\texttt{LossyRingCertificate}) & 2D & \texttt{benchmark3\_roa\_theorem} & $3.3245$ ($76.95\%$) & $7.05\times$ ($+63.2\%$ SOS) & $116.4\text{ s}$ \\
 Bench.~4 (\texttt{FiveBusLossySOS}) & 4D & \texttt{benchmark4\_roa\_theorem} & $1.4437$ ($7.26\%$) & $1.72\times$ ($2.04\times$ union) & $10\text{m }47\text{s}$ \\
 Bench.~5 (\texttt{ThreeMachineLossySOS}) & 4D & \texttt{benchmark5\_roa\_theorem} & $2.3336$ ($9.38\%$) & $2.19\times$ ($+118.9\%$) & $5\text{m }8.5\text{s}$ \\
 Bench.~6 (\texttt{HybridCurrentLimitGFM}) & 2D & \texttt{benchmark6\_hybrid\_roa\_theorem} & $3.1758$ ($55.13\%$) & $2.11\times$ ($+110.6\%$) & $49.9\text{ s}$ \\
