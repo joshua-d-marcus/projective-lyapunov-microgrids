@@ -19,6 +19,25 @@ jobs:
           curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
 
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies
+        run: |
+          python3 -m pip install numpy==2.5.5 scipy==1.18.1 cvxpy==1.9.4
+          python3 -c "import numpy, scipy, cvxpy; print('numpy', numpy.__version__, 'scipy', scipy.__version__, 'cvxpy', cvxpy.__version__)"
+
+      - name: Python regression tests (v5.1 findings)
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Regenerate the MATPOWER certificate so lake build compiles the pipeline's current output
+        run: |
+          set -o pipefail
+          python3 scripts/projective_verify.py --matpower examples/case9_radial.m --emit-lean Case9RadialAutoCert.lean | tee gen.log
+          git diff --stat -- Case9RadialAutoCert.lean || true
+
       - name: Fetch Mathlib cache, build Lean 4 proofs, and enforce axiom audit
         run: |
           # Without pipefail the step takes tee's exit code, so a failed build passes.
@@ -54,6 +73,10 @@ jobs:
               "DroopMicrogrid.ProjectiveCBF.cbf_closed_form_filter_valid",
               "DroopMicrogrid.ProjectiveCBF.cbf_closed_form_min_norm",
               "DroopMicrogrid.ProjectiveCBF.cbf_barrier_forward_invariant",
+              "DroopMicrogrid.AutoChordalCert_case9_radial.V_net_hasDerivAt",
+              "DroopMicrogrid.AutoChordalCert_case9_radial.phi_net_le_neg_decay",
+              "DroopMicrogrid.AutoChordalCert_case9_radial.vdot_net_le_neg_decay",
+              "DroopMicrogrid.AutoChordalCert_case9_radial.auto_net_roa_theorem",
           ]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for thm in expected:
@@ -72,3 +95,24 @@ jobs:
           diff -u CertTree.lean /tmp/CertTree.check.lean
           python3 scripts/certify_second_order.py --emit-lean /tmp/CertTree2ndOrder.check.lean
           diff -u CertTree2ndOrder.lean /tmp/CertTree2ndOrder.check.lean
+
+      - name: Compile the certificate emitted from a JSON spec
+        run: |
+          set -o pipefail
+          python3 scripts/projective_verify.py examples/gfm_lossy_valid.json --emit-lean /tmp/GfmLossyValid.lean
+          lake env lean /tmp/GfmLossyValid.lean 2>&1 | tee json_cert.log
+          python3 - <<'PY'
+          import re, sys
+          log = " ".join(open("json_cert.log", encoding="utf-8").read().split())
+          if re.search(r"error|sorryAx|ofReduceBool|declaration uses 'sorry'", log):
+              sys.exit("ERROR: JSON-emitted certificate failed to compile cleanly")
+          allowed = {"propext", "Classical.choice", "Quot.sound"}
+          found = re.findall(r"depends on axioms: \[([^\]]*)\]", log)
+          if len(found) < 2:
+              sys.exit("ERROR: missing #print axioms output in JSON-emitted certificate")
+          for grp in found:
+              ax = {a.strip() for a in grp.split(",") if a.strip()}
+              if not ax.issubset(allowed):
+                  sys.exit(f"ERROR: non-standard axioms {ax - allowed}")
+          print("JSON-emitted certificate compiles with standard axioms.")
+          PY
