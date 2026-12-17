@@ -20,14 +20,15 @@ def verify_certificate():
         if support2 > min(plus, minus) ** 2:
             raise ValueError("quadratic violates a safety face")
 
-    # Secants on the ellipse (every angle midpoint m satisfies |m| <= 17/20 and every half
-    # difference |d/2| <= 17/20). A bus-to-slack flow g(d, d*) = kappa * d has kappa in
-    # [3/8, 11/10]. The tie line has separate sine and loss secants,
+    # Secants on the ellipse: every half difference |d/2| <= 17/20, and the angle midpoints are
+    # m in [0.15, 0.85] (line 01), [-0.15, 0.55] (line 02), [-0.11, 0.71] (tie), so |m| <= 17/20
+    # and 0.4 sin m >= -0.4 sin 0.15 > -3/50 on the ground edges. A bus-to-slack flow
+    # g(d, d*) = kappa * d has kappa = sinc(d/2)(cos m + 0.4 sin m) in [3/8, 11/10]. The tie line has separate sine and loss secants,
     #   sin(d*+d) - sin d* = sigma * d,  G (cos d* - cos(d*+d)) = gamma * d,
     # with sigma = cos(m) sinc(d/2) in [sigma_lo, 1] and |gamma| <= G |m| <= 17/50, because
     # the flow from bus 1 is (sigma + gamma) d and the flow from bus 2 is (gamma - sigma) d.
     half_diff = F(17, 20)
-    secant_lower = (1 - half_diff**2 / 6) * (1 - half_diff**2 / 2 - F(1, 5))
+    secant_lower = (1 - half_diff**2 / 6) * (1 - half_diff**2 / 2 - F(3, 50))
     if not (secant_lower > F(3, 8) and 1 + F(2, 5)**2 < F(11, 10)**2):
         raise ValueError("edge secant bound does not cover the model")
     sigma_lo = (1 - half_diff**2 / 6) * (1 - half_diff**2 / 2)
