@@ -67,3 +67,15 @@ lean_lib Case9RadialAutoCert
 
 @[default_target]
 lean_lib RobustBoxSineCert
+
+@[default_target]
+lean_lib ProjectiveCBFInverter
+
+@[default_target]
+lean_lib QuadraticCeiling
+
+@[default_target]
+lean_lib TrajectoryExistence
+
+@[default_target]
+lean_lib SolutionExistence

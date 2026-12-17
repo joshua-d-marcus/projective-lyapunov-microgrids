@@ -784,10 +784,14 @@ import SinBounds
 import CosBounds
 import SOSReflect
 import SparseSOSReflect
+import TrajectoryExistence
 
 namespace {ns}
 
 open Filter Topology DroopMicrogrid.SinBounds DroopMicrogrid.SOSReflect DroopMicrogrid.SparseSOSReflect
+open DroopMicrogrid.TrajectoryExistence
+
+attribute [local fun_prop] Real.contDiff_sin Real.contDiff_cos
 
 abbrev RD := Fin 2 → ℝ
 
@@ -951,7 +955,7 @@ theorem vdot_net_le_neg_decay (e : RD) (h : inOmegaNet e) :
 theorem auto_json_roa_theorem
     (φ : ℝ → RD)
     (h_cont : Continuous φ)
-    (h_ode : ∀ t, 0 ≤ t → ∀ i : Fin 2, HasDerivAt (fun s => φ s i) (f_net (φ t) i) t)
+    (h_ode : ∀ t, 0 ≤ t → inOmegaNet (φ t) → ∀ i : Fin 2, HasDerivAt (fun s => φ s i) (f_net (φ t) i) t)
     (h0 : inOmegaNet (φ 0)) :
     (∀ t, 0 ≤ t → inOmegaNet (φ t)) ∧ Tendsto φ atTop (nhds 0) := by
   have hL_cont : Continuous L_net := by unfold L_net L; fun_prop
@@ -984,13 +988,42 @@ theorem auto_json_roa_theorem
     (c := {F(c)}) (κ_lo := {F(k_lo)}) (κ_hi := {F(k_hi)}) (μ := {F(mu)})
     (by norm_num) (by norm_num) (by norm_num) (by norm_num)
     h_closed omega_net_iff_sublevel hL_cont hV_cont h_lo h_hi vdot_net_le_neg_decay
-    φ h_cont (fun t ht hL => V_net_hasDerivAt hL (h_ode t ht)) h0
+    φ h_cont (fun t ht hΩ => V_net_hasDerivAt ((omega_net_iff_sublevel _).mp hΩ).1 (h_ode t ht hΩ)) h0
+
+theorem omega_net_sumsq_le (e : RD) (h : inOmegaNet e) :
+    (∑ i : Fin 2, (e i) ^ 2) ≤ {F(c * L_ub / q_lo)} := by
+  have hb := omega_denom_bounds _ _ h
+  have hNb := (N_bounds (e 0) (e 1)).1
+  have hE : 0 ≤ E (e 0) (e 1) := h
+  unfold E at hE
+  rw [sumsq2]
+  nlinarith [hb.2]
+
+/-- **Existence.** From every point of `Ω_c` the sine/cosine model has a solution for `t ≥ 0`;
+it stays in `Ω_c` and converges to the equilibrium (Picard–Lindelöf via `TrajectoryExistence`). -/
+theorem auto_json_solution_exists (x₀ : RD) (hx₀ : inOmegaNet x₀) :
+    ∃ φ : ℝ → RD, φ 0 = x₀ ∧ Continuous φ ∧
+      (∀ t, 0 ≤ t → HasDerivAt φ (f_net (φ t)) t) ∧
+      (∀ t, 0 ≤ t → inOmegaNet (φ t)) ∧ Tendsto φ atTop (nhds 0) := by
+  have hM : (0 : ℝ) ≤ {F(c * L_ub / q_lo)} := by norm_num
+  have hf : ContDiff ℝ 1 (fun e : RD => f_net e) := by
+    refine contDiff_pi.2 fun i => ?_
+    fin_cases i <;> simp [f_net, f_om] <;> fun_prop
+  obtain ⟨φ, h0, hc, hφ⟩ := exists_solution_in_omega (inOmega := inOmegaNet)
+    (BoxRetract.pi _ (by linarith : (0 : ℝ) ≤ {F(c * L_ub / q_lo)} + 1)) hf
+    (fun e he => mem_pi_of_sumsq_le hM (omega_net_sumsq_le e he))
+    (fun ψ hψc hψd hψ0 => (auto_json_roa_theorem ψ hψc
+      (fun s hs hΩ i => hasDerivAt_pi.1 (hψd s hs hΩ) i) hψ0).1)
+    x₀ hx₀
+  have hres := auto_json_roa_theorem φ hc (fun s hs _ i => hasDerivAt_pi.1 (hφ s hs).2 i) (h0 ▸ hx₀)
+  exact ⟨φ, h0, hc, fun t ht => (hφ t ht).2, hres.1, hres.2⟩
 
 #print axioms omega_denom_bounds
 #print axioms phi_le_neg_decay
 #print axioms V_net_hasDerivAt
 #print axioms vdot_net_le_neg_decay
 #print axioms auto_json_roa_theorem
+#print axioms auto_json_solution_exists
 
 end {ns}
 """
@@ -1127,11 +1160,15 @@ import CosBounds
 import SOSReflect
 import SparseSOSReflect
 import RobustParameterCert
+import TrajectoryExistence
 
 namespace {module_ns}
 
 open Filter Topology DroopMicrogrid.SinBounds DroopMicrogrid.SOSReflect DroopMicrogrid.SparseSOSReflect
 open DroopMicrogrid.RobustParameterCert (box2d_convex_decay)
+open DroopMicrogrid.TrajectoryExistence
+
+attribute [local fun_prop] Real.contDiff_sin Real.contDiff_cos
 
 abbrev RD := Fin 2 → ℝ
 
@@ -1294,7 +1331,7 @@ and converges to the equilibrium. -/
 theorem robust_box_roa_theorem (D B : ℝ) (hD : {dl} ≤ D ∧ D ≤ {dh}) (hB : {bl} ≤ B ∧ B ≤ {bh})
     (φ : ℝ → RD)
     (h_cont : Continuous φ)
-    (h_ode : ∀ t, 0 ≤ t → ∀ i : Fin 2, HasDerivAt (fun s => φ s i) (f_net D B (φ t) i) t)
+    (h_ode : ∀ t, 0 ≤ t → inOmegaNet (φ t) → ∀ i : Fin 2, HasDerivAt (fun s => φ s i) (f_net D B (φ t) i) t)
     (h0 : inOmegaNet (φ 0)) :
     (∀ t, 0 ≤ t → inOmegaNet (φ t)) ∧ Tendsto φ atTop (nhds 0) := by
   have hL_cont : Continuous L_net := by unfold L_net L; fun_prop
@@ -1327,11 +1364,41 @@ theorem robust_box_roa_theorem (D B : ℝ) (hD : {dl} ≤ D ∧ D ≤ {dh}) (hB 
     (c := {F(c)}) (κ_lo := {F(k_lo)}) (κ_hi := {F(k_hi)}) (μ := {F(mu)})
     (by norm_num) (by norm_num) (by norm_num) (by norm_num)
     h_closed omega_net_iff_sublevel hL_cont hV_cont h_lo h_hi (vdot_net_le_neg_decay D B hD hB)
-    φ h_cont (fun t ht hL => V_net_hasDerivAt D B hL (h_ode t ht)) h0
+    φ h_cont (fun t ht hΩ => V_net_hasDerivAt D B ((omega_net_iff_sublevel _).mp hΩ).1 (h_ode t ht hΩ)) h0
+
+theorem omega_net_sumsq_le (e : RD) (h : inOmegaNet e) :
+    (∑ i : Fin 2, (e i) ^ 2) ≤ {F(c * L_ub / q_lo)} := by
+  have hb := omega_denom_bounds _ _ h
+  have hNb := (N_bounds (e 0) (e 1)).1
+  have hE : 0 ≤ E (e 0) (e 1) := h
+  unfold E at hE
+  rw [sumsq2]
+  nlinarith [hb.2]
+
+/-- **Existence.** For every `(D, B)` in the box and every point of `Ω_c`, the sine/cosine model
+has a solution for `t ≥ 0`; it stays in `Ω_c` and converges to the equilibrium. -/
+theorem robust_box_solution_exists (D B : ℝ) (hD : {dl} ≤ D ∧ D ≤ {dh}) (hB : {bl} ≤ B ∧ B ≤ {bh})
+    (x₀ : RD) (hx₀ : inOmegaNet x₀) :
+    ∃ φ : ℝ → RD, φ 0 = x₀ ∧ Continuous φ ∧
+      (∀ t, 0 ≤ t → HasDerivAt φ (f_net D B (φ t)) t) ∧
+      (∀ t, 0 ≤ t → inOmegaNet (φ t)) ∧ Tendsto φ atTop (nhds 0) := by
+  have hM : (0 : ℝ) ≤ {F(c * L_ub / q_lo)} := by norm_num
+  have hf : ContDiff ℝ 1 (fun e : RD => f_net D B e) := by
+    refine contDiff_pi.2 fun i => ?_
+    fin_cases i <;> simp [f_net, f_om] <;> fun_prop
+  obtain ⟨φ, h0, hc, hφ⟩ := exists_solution_in_omega (inOmega := inOmegaNet)
+    (BoxRetract.pi _ (by linarith : (0 : ℝ) ≤ {F(c * L_ub / q_lo)} + 1)) hf
+    (fun e he => mem_pi_of_sumsq_le hM (omega_net_sumsq_le e he))
+    (fun ψ hψc hψd hψ0 => (robust_box_roa_theorem D B hD hB ψ hψc
+      (fun s hs hΩ i => hasDerivAt_pi.1 (hψd s hs hΩ) i) hψ0).1)
+    x₀ hx₀
+  have hres := robust_box_roa_theorem D B hD hB φ hc (fun s hs _ i => hasDerivAt_pi.1 (hφ s hs).2 i) (h0 ▸ hx₀)
+  exact ⟨φ, h0, hc, fun t ht => (hφ t ht).2, hres.1, hres.2⟩
 
 #print axioms phi_box_decay
 #print axioms V_net_hasDerivAt
 #print axioms robust_box_roa_theorem
+#print axioms robust_box_solution_exists
 
 end {module_ns}
 """

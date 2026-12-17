@@ -837,10 +837,14 @@ import SinBounds
 import CosBounds
 import SOSReflect
 import SparseSOSReflect
+import TrajectoryExistence
 
 namespace {ns}
 
 open Filter Topology DroopMicrogrid.SinBounds DroopMicrogrid.SOSReflect DroopMicrogrid.SparseSOSReflect
+open DroopMicrogrid.TrajectoryExistence
+
+attribute [local fun_prop] Real.contDiff_sin Real.contDiff_cos
 
 abbrev RD := Fin {d} → ℝ
 
@@ -975,7 +979,7 @@ theorem vdot_net_le_neg_decay (e : RD) (h : inOmegaNet e) :
 theorem auto_net_roa_theorem
     (φ : ℝ → RD)
     (h_cont : Continuous φ)
-    (h_ode : ∀ t, 0 ≤ t → ∀ i : Fin {d}, HasDerivAt (fun s => φ s i) (f_net (φ t) i) t)
+    (h_ode : ∀ t, 0 ≤ t → inOmegaNet (φ t) → ∀ i : Fin {d}, HasDerivAt (fun s => φ s i) (f_net (φ t) i) t)
     (h0 : inOmegaNet (φ 0)) :
     (∀ t, 0 ≤ t → inOmegaNet (φ t)) ∧ Tendsto φ atTop (nhds 0) := by
   have hL_cont : Continuous L_net := by
@@ -1011,13 +1015,42 @@ theorem auto_net_roa_theorem
     (c := {_f2l(c)}) (κ_lo := {_f2l(1 / L_max)}) (κ_hi := {_f2l(q_max / L_lb)}) (μ := {_f2l(mu)})
     (by norm_num) (by norm_num) (by norm_num) (by norm_num)
     h_closed omega_net_iff_sublevel hL_cont hV_cont h_lo h_hi vdot_net_le_neg_decay
-    φ h_cont (fun t ht hL => V_net_hasDerivAt hL (h_ode t ht)) h0
+    φ h_cont (fun t ht hΩ => V_net_hasDerivAt ((omega_net_iff_sublevel _).mp hΩ).1 (h_ode t ht hΩ)) h0
   exact hres
+
+theorem omega_net_sumsq_le (e : RD) (h : inOmegaNet e) :
+    (∑ i : Fin {d}, (e i) ^ 2) ≤ {_f2l(c * L_max)} := by
+  have hb := omega_net_denom_bounds e h
+  have hN_ge : (∑ i : Fin {d}, (e i) ^ 2) ≤ N_net e := by
+    rw [sumsq_net]; unfold N_net; nlinarith [{sq_hints(idx)}]
+  have hE : 0 ≤ E_net e := h
+  unfold E_net at hE
+  nlinarith [hb.2]
+
+/-- **Existence.** From every point of `Ω_c` the model ODE has a solution for `t ≥ 0`; it stays
+in `Ω_c` and converges to the equilibrium (Picard–Lindelöf via `TrajectoryExistence`). -/
+theorem auto_net_solution_exists (x₀ : RD) (hx₀ : inOmegaNet x₀) :
+    ∃ φ : ℝ → RD, φ 0 = x₀ ∧ Continuous φ ∧
+      (∀ t, 0 ≤ t → HasDerivAt φ (f_net (φ t)) t) ∧
+      (∀ t, 0 ≤ t → inOmegaNet (φ t)) ∧ Tendsto φ atTop (nhds 0) := by
+  have hM : (0 : ℝ) ≤ {_f2l(c * L_max)} := by norm_num
+  have hf : ContDiff ℝ 1 (fun e : RD => f_net e) := by
+    refine contDiff_pi.2 fun i => ?_
+    fin_cases i <;> simp only [f_net, {', '.join(f'f_b{k}' for k in idx)}] <;> fun_prop
+  obtain ⟨φ, h0, hc, hφ⟩ := exists_solution_in_omega (inOmega := inOmegaNet)
+    (BoxRetract.pi _ (by linarith : (0 : ℝ) ≤ {_f2l(c * L_max)} + 1)) hf
+    (fun e he => mem_pi_of_sumsq_le hM (omega_net_sumsq_le e he))
+    (fun ψ hψc hψd hψ0 => (auto_net_roa_theorem ψ hψc
+      (fun s hs hΩ i => hasDerivAt_pi.1 (hψd s hs hΩ) i) hψ0).1)
+    x₀ hx₀
+  have hres := auto_net_roa_theorem φ hc (fun s hs _ i => hasDerivAt_pi.1 (hφ s hs).2 i) (h0 ▸ hx₀)
+  exact ⟨φ, h0, hc, fun t ht => (hφ t ht).2, hres.1, hres.2⟩
 
 #print axioms {ns}.V_net_hasDerivAt
 #print axioms {ns}.phi_net_le_neg_decay
 #print axioms {ns}.vdot_net_le_neg_decay
 #print axioms {ns}.auto_net_roa_theorem
+#print axioms {ns}.auto_net_solution_exists
 
 end {ns}
 """

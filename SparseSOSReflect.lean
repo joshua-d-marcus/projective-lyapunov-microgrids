@@ -76,7 +76,7 @@ theorem sparse_projective_roa_theorem {d : ℕ}
     (h_decay : ∀ e, inOmega e → Vdot e ≤ -μ * (∑ i : Fin d, (e i) ^ 2))
     (φ : ℝ → (Fin d → ℝ))
     (h_cont : Continuous φ)
-    (h_chain : ∀ t, 0 ≤ t → 0 < L (φ t) → HasDerivAt (fun s => V (φ s)) (Vdot (φ t)) t)
+    (h_chain : ∀ t, 0 ≤ t → inOmega (φ t) → HasDerivAt (fun s => V (φ s)) (Vdot (φ t)) t)
     (h0 : inOmega (φ 0)) :
     (∀ t, 0 ≤ t → inOmega (φ t)) ∧ Tendsto φ atTop (nhds 0) := by
   -- Step 1: Forward invariance via first-exit infimum
@@ -127,7 +127,7 @@ theorem sparse_projective_roa_theorem {d : ℕ}
           nlinarith
         have hderiv_neg : Vdot (φ T) < 0 := by
           have := h_decay (φ T) hT_in; nlinarith
-        have hderiv := h_chain T hT_nn hLT_pos
+        have hderiv := h_chain T hT_nn hT_in
         have h_neg_slope : ∀ᶠ h in 𝓝[>] (0 : ℝ),
             h⁻¹ * (V (φ (T + h)) - V (φ T)) < 0 :=
           hderiv.tendsto_slope_zero_right.eventually (Iio_mem_nhds hderiv_neg)
@@ -159,8 +159,7 @@ theorem sparse_projective_roa_theorem {d : ℕ}
   let g : ℝ → ℝ := fun t => V (φ t) * Real.exp (α * t)
   have hg_deriv : ∀ t, 0 ≤ t → HasDerivAt g ((Vdot (φ t) + α * V (φ t)) * Real.exp (α * t)) t := by
     intro t ht
-    have hL : 0 < L (φ t) := ((h_iff (φ t)).mp (h_inv t ht)).1
-    have hV := h_chain t ht hL
+    have hV := h_chain t ht (h_inv t ht)
     have hE := ((hasDerivAt_id t).const_mul α).exp
     convert hV.mul hE using 1; simp only [id]; ring
   have hg_nonpos : ∀ t, 0 ≤ t → Vdot (φ t) + α * V (φ t) ≤ 0 := by

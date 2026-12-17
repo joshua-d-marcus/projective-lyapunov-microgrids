@@ -1,5 +1,5 @@
 """Issues #8 and #16: the JSON and robust-box emitters state the sine/cosine model and prove
-decay and trajectory theorems. These tests check the emitted text; CI compiles the output."""
+decay, trajectory and existence theorems (issue #12). These tests check the emitted text; CI compiles the output."""
 import os
 import sys
 import tempfile
@@ -31,6 +31,7 @@ class EmitterTests(unittest.TestCase):
             text = open(out).read()
         for needle in ("Real.sin ((4 / 5 : ℝ) + z)", "Real.cos ((4 / 5 : ℝ) + z)", "theorem phi_le_neg_decay",
                        "theorem V_net_hasDerivAt", "theorem auto_json_roa_theorem",
+                       "theorem auto_json_solution_exists", "inOmegaNet (φ t) →",
                        "sin_diff_poly_bound", "cos_diff_poly_bound"):
             self.assertIn(needle, text)
         self.assertNotIn("sorry", text.split("-/", 1)[1])
@@ -43,7 +44,8 @@ class EmitterTests(unittest.TestCase):
             text = open(out).read()
         for tag in ("00", "01", "10", "11"):
             self.assertIn(f"theorem phi_le_neg_decay_v{tag}", text)
-        for needle in ("theorem phi_bilinear", "theorem phi_box_decay", "theorem robust_box_roa_theorem"):
+        for needle in ("theorem phi_bilinear", "theorem phi_box_decay", "theorem robust_box_roa_theorem",
+                       "theorem robust_box_solution_exists"):
             self.assertIn(needle, text)
         self.assertNotIn("sorry", text.split("-/", 1)[1])
 

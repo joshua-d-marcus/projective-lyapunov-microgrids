@@ -597,7 +597,7 @@ private lemma bench7_hasDerivAt_comp {φ : ℝ → R8} {t : ℝ}
 theorem benchmark7_9bus_roa_theorem
     (φ : ℝ → R8)
     (h_cont : Continuous φ)
-    (h_ode : ∀ t, 0 ≤ t → ∀ i : Fin 8, HasDerivAt (fun s => φ s i) (f7 (φ t) i) t)
+    (h_ode : ∀ t, 0 ≤ t → inOmega7 (φ t) → ∀ i : Fin 8, HasDerivAt (fun s => φ s i) (f7 (φ t) i) t)
     (h0 : inOmega7 (φ 0)) :
     (∀ t, 0 ≤ t → inOmega7 (φ t) ∧ inSafe7 (φ t)) ∧ Tendsto φ atTop (nhds 0) := by
   have hL_cont : Continuous L7 := by
@@ -645,7 +645,7 @@ theorem benchmark7_9bus_roa_theorem
     (c := c7) (κ_lo := (2 / 25 : ℝ)) (κ_hi := 5) (μ := (1 / 12500 : ℝ))
     (by unfold c7; norm_num) (by norm_num) (by norm_num) (by norm_num)
     h_closed omega7_iff_sublevel hL_cont hV_cont h_lo h_hi h_decay
-    φ h_cont (fun t ht hL => bench7_hasDerivAt_comp hL (h_ode t ht)) h0
+    φ h_cont (fun t ht hΩ => bench7_hasDerivAt_comp ((omega7_iff_sublevel _).mp hΩ).1 (h_ode t ht hΩ)) h0
   exact ⟨fun t ht => ⟨hres.1 t ht, omega7_subset_safe _ (hres.1 t ht)⟩, hres.2⟩
 
 #print axioms DroopMicrogrid.NineBusSparseSOS.omega7_subset_safe
