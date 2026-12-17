@@ -45,6 +45,13 @@ class FeederImport(unittest.TestCase):
             self.assertIn("decoupled", out.read_text())
             self.assertIn("auto_net_roa_theorem", out.read_text())
 
+    def test_model_option_cannot_be_silently_overridden(self):
+        for args in (["--matpower", CASE, "--network-model", "coupled", "--network-model", "decoupled"],
+                     ["examples/gfm_lossy_valid.json", "--network-model", "decoupled"]):
+            with self.subTest(args=args):
+                result = self.run_cli(*args)
+                self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+
     def test_exclusive_inputs(self):
         for extra in (["examples/gfm_lossy_valid.json"], ["--pypsa-dir", "."], ["--skip-sos"],
                       ["--robust-box", "1,2,3,4"], ["--eps", "1/50"]):

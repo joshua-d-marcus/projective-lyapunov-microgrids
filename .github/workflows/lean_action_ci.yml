@@ -118,7 +118,7 @@ jobs:
           # emitted rationals) may differ from the committed ones; both versions must prove.
           set -o pipefail
           mkdir -p /tmp/regen
-          python3 scripts/projective_verify.py --matpower examples/case9_radial.m --emit-lean /tmp/regen/Case9RadialAutoCert.lean | tee gen.log
+          python3 scripts/projective_verify.py --matpower examples/case9_radial.m --network-model decoupled --emit-lean /tmp/regen/Case9RadialAutoCert.lean | tee gen.log
           python3 scripts/projective_verify.py examples/gfm_lossy_valid.json --robust-box 9/5,11/5,19/20,21/20 --emit-lean /tmp/regen/RobustBoxSineCert.lean | tee robust_gen.log
           for f in Case9RadialAutoCert RobustBoxSineCert; do
             if diff -q "$f.lean" "/tmp/regen/$f.lean" >/dev/null; then echo "$f: regenerated file identical to committed file"; else echo "$f: regenerated file differs from committed file (solver rounding); compiling it"; fi
