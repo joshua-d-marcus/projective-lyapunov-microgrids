@@ -1,0 +1,44 @@
+repo_projective_ms: 98.0913243581247
+repo_quadratic_ms: 103.8452689207756
+generic_projective_ms: 98.0913243581247
+generic_quadratic_ms: 103.8452689207756
+projective_passes_grid_check: True
+quadratic_passes_grid_check: True
+quadratic_passes_sampled_secant_lmi: True
+secant_ranges: [(0.7086768741765098, 1.0754789547028665), (0.6307181415559008, 1.0730954391813823), (0.6598282837267381, 1.0765775672224733)]
+[    81 s] n1 lam=1 G=0.4 gmax=1.2 tmax=1.2 D=1: sec=103.947 qgrid=103.947 proj=252.442 -> projective (area: projective)
+[    81 s] n1 lam=0.5 G=0.4 gmax=1.2 tmax=1.2 D=1: sec=286.996 qgrid=286.996 proj=438.047 -> projective (area: projective)
+[   179 s] n1 lam=1.5 G=0.4 gmax=1.2 tmax=1.2 D=1: sec=44.51 qgrid=44.51 proj=192.878 -> projective (area: projective)
+[   204 s] n1 lam=2 G=0.4 gmax=1.2 tmax=1.2 D=1: sec=15.062 qgrid=15.062 proj=145.844 -> projective (area: projective)
+[   259 s] n1 lam=1 G=0 gmax=1.2 tmax=1.2 D=1: sec=112.911 qgrid=112.911 proj=274.213 -> projective (area: projective)
+[   285 s] n1 lam=1 G=0.2 gmax=1.2 tmax=1.2 D=1: sec=108.244 qgrid=108.244 proj=262.877 -> projective (area: projective)
+[   344 s] n1 lam=1 G=0.6 gmax=1.2 tmax=1.2 D=1: sec=99.978 qgrid=99.978 proj=242.803 -> projective (area: projective)
+[   369 s] n1 lam=1 G=0.8 gmax=1.2 tmax=1.2 D=1: sec=96.301 qgrid=96.301 proj=233.874 -> projective (area: projective)
+[   442 s] n1 lam=1 G=0.4 gmax=0.9 tmax=0.9 D=1: sec=59.398 qgrid=59.398 proj=207.893 -> projective (area: projective)
+[   461 s] n1 lam=1 G=0.4 gmax=1.5 tmax=1.5 D=1: sec=148.495 qgrid=148.495 proj=296.99 -> projective (area: projective)
+[   564 s] n1 lam=1 G=0.4 gmax=1.2 tmax=0.8 D=1: sec=101.063 qgrid=101.063 proj=221.11 -> projective (area: projective)
+[   564 s] n1 lam=1 G=0.4 gmax=1.2 tmax=1.6 D=1: sec=103.947 qgrid=103.947 proj=252.442 -> projective (area: projective)
+[   635 s] n1 lam=1 G=0.4 gmax=1.2 tmax=1.2 D=0.5: sec=51.973 qgrid=51.973 proj=126.221 -> projective (area: projective)
+[   644 s] n1 lam=1 G=0.4 gmax=1.2 tmax=1.2 D=2: sec=207.893 qgrid=207.893 proj=504.884 -> projective (area: projective)
+[   698 s] n1 lam=0.5 G=0 gmax=1.2 tmax=1.2 D=1: sec=299.237 qgrid=299.237 proj=456.731 -> projective (area: projective)
+[   708 s] n1 lam=0.5 G=0.8 gmax=1.2 tmax=1.2 D=1: sec=275.717 qgrid=275.717 proj=420.831 -> projective (area: projective)
+[   787 s] n1 lam=1.5 G=0 gmax=1.2 tmax=1.2 D=1: sec=50.376 qgrid=50.376 proj=218.296 -> projective (area: projective)
+[   787 s] n1 lam=1.5 G=0.8 gmax=1.2 tmax=1.2 D=1: sec=39.868 qgrid=39.868 proj=172.763 -> projective (area: projective)
+[   809 s] sm2 M=1 D=1.5 d*=0.9 G=0 box=(1.2,1.2): sec=65.069 qgrid=65.069 proj=429.696 -> projective (area: projective)
+[   819 s] sm2 M=0.5 D=1.5 d*=0.9 G=0 box=(1.2,1.2): sec=60.776 qgrid=60.776 proj=385.373 -> projective (area: projective)
+[   844 s] sm2 M=2 D=1.5 d*=0.9 G=0 box=(1.2,1.2): sec=73.651 qgrid=73.651 proj=289.677 -> projective (area: projective)
+[   854 s] sm2 M=4 D=1.5 d*=0.9 G=0 box=(1.2,1.2): sec=87.715 qgrid=87.746 proj=215.189 -> projective (area: projective)
+[   883 s] sm2 M=1 D=0.75 d*=0.9 G=0 box=(1.2,1.2): sec=43.859 qgrid=43.872 proj=107.672 -> projective (area: projective)
+[   883 s] sm2 M=1 D=3 d*=0.9 G=0 box=(1.2,1.2): sec=118.303 qgrid=118.303 proj=736.699 -> projective (area: projective)
+[   913 s] sm2 M=1 D=1.5 d*=0.3 G=0 box=(1.2,1.2): sec=510.6 qgrid=510.6 proj=815.586 -> projective (area: projective)
+[   913 s] sm2 M=1 D=1.5 d*=0.6 G=0 box=(1.2,1.2): sec=192.801 qgrid=192.801 proj=525.431 -> projective (area: projective)
+[   940 s] sm2 M=1 D=1.5 d*=0.9 G=0.2 box=(1.2,1.2): sec=63.175 qgrid=63.175 proj=314.664 -> projective (area: projective)
+[   945 s] sm2 M=1 D=1.5 d*=0.9 G=0.4 box=(1.2,1.2): sec=59.687 qgrid=59.687 proj=358.313 -> projective (area: projective)
+[   969 s] sm2 M=1 D=1.5 d*=0.9 G=0 box=(1.2,0.6): sec=65.069 qgrid=65.069 proj=217.733 -> projective (area: projective)
+[   976 s] sm2 M=1 D=1.5 d*=0.9 G=0 box=(1.2,2.4): sec=65.069 qgrid=65.069 proj=447.167 -> projective (area: projective)
+[  1000 s] sm2 M=1 D=1.5 d*=0.9 G=0 box=(1.05,1.2): sec=31.517 qgrid=31.517 proj=101.697 -> projective (area: projective)
+[  1016 s] sm2 M=1 D=1.5 d*=0.9 G=0 box=(1.5,1.2): sec=129.078 qgrid=129.078 proj=473.982 -> projective (area: projective)
+[  1037 s] sm2 M=0.5 D=0.75 d*=0.9 G=0 box=(1.2,1.2): sec=36.823 qgrid=36.823 proj=141.927 -> projective (area: projective)
+[  1046 s] sm2 M=4 D=3 d*=0.9 G=0 box=(1.2,1.2): sec=130.148 qgrid=130.148 proj=882.6 -> projective (area: projective)
+[  1064 s] sm2 M=4 D=0.75 d*=0.9 G=0 box=(1.2,1.2): sec=69.822 qgrid=70.992 proj=111.65 -> projective (area: projective)
+wrote /home/user/projective-lyapunov-microgrids/results/family_sweep/sweep.csv, table.md, baseline.txt
