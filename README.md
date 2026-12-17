@@ -107,7 +107,13 @@ It runs the fast generator scripts (logs in `results/reproduce/logs/`), draws th
 - `results/reproduce/inventory.md`: every number and figure with its generator;
 - `results/reproduce/summary.txt`: counts per status, mismatches, wall time and package versions.
 
-Status values: `matched` (rounds to the printed value at its last digit), `mismatched`, `no generator` (no script produces it and it is not recomputed), `machine-dependent` (CBF latency, recorded but not compared), `not run`. The exit status is nonzero when any number mismatches. Closed-form numbers (areas, volumes, ceilings, ratios) are computed from the certificate data; a few numbers that no script produced (Bregman and energy sublevel areas, RK4 true-RoA grids, outward normal flow, the $\mathcal{S}_{\mathrm{sym}}$ clearing-time ceilings) are recomputed numerically in `paper_numbers.py` from the definitions stated in the paper. These are numerical checks, not proofs. The slow generators (`certificate_family_sweep.py`; the degree-4 SOS baseline) are not rerun by default; their committed outputs in `results/` are read. Fast checks: `python -m unittest tests.test_paper_numbers -v`.
+The [comparison tests](tests/test_reporting_mutations.py) change fractions,
+table signs and sweep results in memory. The checker compares exact fractions
+without rounding, checks signed table cells at their listed source lines,
+and recomputes each entry-time winner from the saved sweep. When editing the
+manuscript, update line references for signed and exact values.
+
+The status values are `matched` (equal for fractions, rounded at the last printed digit otherwise), `mismatched`, `no generator` (no script produces it and it is not recomputed), `machine-dependent` (CBF latency, recorded but not compared), `not run`. The exit status is nonzero when any number mismatches. Closed-form numbers (areas, volumes, ceilings, ratios) are computed from the certificate data; a few numbers that no script produced (Bregman and energy sublevel areas, RK4 true-RoA grids, outward normal flow, the $\mathcal{S}_{\mathrm{sym}}$ clearing-time ceilings) are recomputed numerically in `paper_numbers.py` from the definitions stated in the paper. These are numerical checks, not proofs. The slow generators (`certificate_family_sweep.py`; the degree-4 SOS baseline) are not rerun by default; their committed outputs in `results/` are read. Fast checks: `python -m unittest tests.test_paper_numbers -v`.
 
 ## License
 

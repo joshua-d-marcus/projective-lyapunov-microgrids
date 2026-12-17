@@ -5,8 +5,8 @@ GitHub issue #11.  For every number listed in ``build_rows`` this script
 records the value printed in ``paper/marcus_2026_projective_lyapunov_microgrids.tex``,
 the value regenerated here or by a repository script, and a status:
 
-* ``matched``           regenerated value rounds to the printed value
-                        (tolerance: half a unit in the last printed digit);
+* ``matched``           regenerated value equals the printed fraction or
+                        rounds to the printed value (half a last digit);
 * ``mismatched``        it does not;
 * ``superseded``        degree-4 SOS numbers (and quantities derived from
                         them) that are being replaced by ``results/sos_deg4``;
@@ -369,9 +369,46 @@ def load_family_sweep():
     p = os.path.join(ROOT, "results", "family_sweep", "sweep.csv")
     with open(p, newline="") as f:
         rows = list(csv.DictReader(f))
-    base = [r for r in rows if r["model"] == "n1" and r["varied"] == "baseline"][0]
-    return {"n_points": len(rows), "proj": float(base["proj_grid_entry_ms"]),
-            "exit": float(base["safe_exit_ms"]), "bound": float(base["quad_symmetric_bound_ms"])}
+
+    def read_time(row, key, line):
+        # certificate_family_sweep.py records an absent certificate as an empty cell.
+        raw = row.get(key)
+        if raw == "" and key.endswith("_entry_ms"):
+            return 0.0
+        try:
+            value = float(raw)
+            if not math.isfinite(value) or value < 0:
+                raise ValueError
+        except (TypeError, ValueError):
+            context = " for winner_entry" if key.endswith("_entry_ms") else ""
+            raise ValueError(f"sweep.csv:{line}: invalid {key}={raw!r}{context}") from None
+        return value
+
+    projective_wins = 0
+    baseline = None
+    for line, row in enumerate(rows, 2):
+        proj = read_time(row, "proj_grid_entry_ms", line)
+        quad = max(read_time(row, "quad_sec_entry_ms", line), read_time(row, "quad_grid_entry_ms", line))
+        if proj == quad == 0:
+            winner = "none"
+        elif proj > 1.005 * quad:
+            winner = "projective"
+        elif quad > 1.005 * proj:
+            winner = "quadratic"
+        else:
+            winner = "tie(<0.5%)"
+        if row.get("winner_entry") != winner:
+            raise ValueError(f"sweep.csv:{line}: winner_entry={row.get('winner_entry')!r}, expected {winner!r} "
+                             f"(projective {proj} ms, best quadratic {quad} ms)")
+        projective_wins += winner == "projective"
+        if row.get("model") == "n1" and row.get("varied") == "baseline":
+            if baseline is not None:
+                raise ValueError("sweep.csv: duplicate n1 baseline")
+            baseline = {"proj": proj, "exit": read_time(row, "safe_exit_ms", line),
+                        "bound": read_time(row, "quad_symmetric_bound_ms", line)}
+    if baseline is None:
+        raise ValueError("sweep.csv: missing n1 baseline")
+    return {"n_points": len(rows), "projective_wins": projective_wins, **baseline}
 
 
 # ---------------------------------------------------------------------------
@@ -400,8 +437,8 @@ def compare(paper, regen, cmp="round"):
 def fmt(v):
     if v is None:
         return ""
-    if isinstance(v, str):
-        return v
+    if isinstance(v, (str, F)):
+        return str(v)
     if float(v).is_integer() and abs(v) >= 1:
         return str(int(v))
     return f"{v:.6g}" if abs(v) >= 1e-3 else f"{v:.4e}"
@@ -422,6 +459,41 @@ def locate(lines, hint, literal):
     return best
 
 
+SIGNED_TABLE_LABELS = {
+    "breg": "Bregman--Cosine Sublevel", "E": "Classical Energy", "true": "True Safe RoA",
+    "sdp": "Degree-4 SOS (V--s SDP", "sos": "Degree-4 SOS (best found",
+    "proj": r"\textbf{Projective ", "nagumo": "Nagumo ", "deg4": "4D Degree-4 Polynomial",
+    "union": "Composite 4-Projective Union",
+}
+
+
+def locate_signed(lines, hint, literal, rid):
+    """Check the expected line only, and the intended cell for a signed table value."""
+    if not 1 <= hint <= len(lines):
+        return None
+    line = lines[hint - 1]
+    if not rid.startswith("t"):
+        token = r"(?<![\d.+-])" + re.escape(literal) + r"(?!\d|\.\d)"
+        return hint if re.search(token, line) else None
+
+    # Tables 1-4 put gains over quadratic in column 4 (sometimes bold).
+    # SOS comparisons, Nagumo flows and master-table gains are in column 5.
+    cells = line.split(r"\\", 1)[0].split("&")
+    # IDs use t<number>_<method>_... or t_master_b<number>_....
+    parts = rid.split("_")
+    label = "Bench.~" + parts[2][1:] + " " if parts[1] == "master" else SIGNED_TABLE_LABELS[parts[1]]
+    if len(cells) < 5 or not cells[0].lstrip().startswith(label):
+        return None
+    if rid.endswith("_vsq") and not rid.startswith("t_master_"):
+        pct = literal + r"\%"
+        return hint if cells[3].strip() in ("$" + pct + "$", r"$\mathbf{" + pct + "}$") else None
+    # A ratio may precede the percentage in the master table.
+    pattern = (r"([+-]?\d+\.\d+) > 0" if rid.endswith("_nagumo")
+               else r"\$([+-]?\d+\.\d+)\\%\$")
+    values = re.findall(pattern, cells[4])
+    return hint if values == [literal] else None
+
+
 def build_rows(logs=DEFAULT_LOGS, numeric=True):
     """Return the list of row dicts (without the tex location check)."""
     rows = []
@@ -429,7 +501,7 @@ def build_rows(logs=DEFAULT_LOGS, numeric=True):
     def row(rid, line, paper, regen, source, status=None, note="", tex=None, cmp="round", what=""):
         rows.append({"id": rid, "tex_line": line, "what": what, "paper": paper, "regen": regen,
                      "source": source, "preset": status, "note": note,
-                     "tex_literal": tex if tex is not None else paper.lstrip("+"), "cmp": cmp})
+                     "tex_literal": tex if tex is not None else paper, "cmp": cmp})
 
     CF = "closed form"
     NUM = "numeric (this file)"
@@ -484,8 +556,8 @@ def build_rows(logs=DEFAULT_LOGS, numeric=True):
     row("cor_b2_ssym", 180, "1.44", 0.6 * 2.4, CF, what="S_sym area Bench 2")
     row("cor_b2_ceiling", 182, "1.130973", ceil2, CF, what="9pi/25")
     row("cor_b2_ceiling_pct", 182, "19.63", 100 * ceil2 / S_box, CF, what="ceiling % of S")
-    row("b1_detQ", 250, "401/400", 401 / 400 if F(3, 4) * F(3, 2) - F(7, 20) ** 2 == F(401, 400) else -1, CF,
-        tex="401}{400", cmp="exact", what="det Q (exact rational)")
+    row("b1_detQ", 250, "401/400", F(3, 4) * F(3, 2) - F(7, 20) ** 2, CF,
+        tex=r"\det Q = \frac{401}{400}", cmp="exact", what="det Q (exact rational)")
     row("b1_uc1", 250, "0.05377", B1.centre[0], CF, what="centre u_c[0]")
     row("b1_uc2", 250, "0.01521", B1.centre[1], CF, what="centre u_c[1]")
     row("b1_R2", 250, "0.858843", B1.R2, CF, what="R^2")
@@ -566,14 +638,14 @@ def build_rows(logs=DEFAULT_LOGS, numeric=True):
     row("b2_span_w", 297, "2.033", hi2 - lo2, CF, what="width")
     if numeric:
         row("b2_span_ratio", 297, "3.6", (hi2 - lo2) / (1.2 - en["lo"]), NUM, what="width ratio")
-    row("b2_detQ", 305, "711/400", 711 / 400 if F(1) * F(19, 10) - F(7, 20) ** 2 == F(711, 400) else -1, CF,
-        tex="711}{400", cmp="exact", what="det Q2")
+    row("b2_detQ", 305, "711/400", F(1) * F(19, 10) - F(7, 20) ** 2, CF,
+        tex=r"\det Q_2 = \frac{711}{400}", cmp="exact", what="det Q2")
     row("b2_xc1", 305, "0.12835", B2.centre[0], CF, what="centre[0]")
     row("b2_xc2", 305, "0.07899", B2.centre[1], CF, what="centre[1]")
     row("b2_R2", 305, "1.04463", B2.R2, CF, what="R^2")
     row("b2_area", 307, "2.461534", a2, CF, what="Area(Omega_c2)")
     row("b2_pct", 307, "42.73", 100 * a2 / S_box, CF, what="% of S")
-    row("b2_vsq", 307, "117.65", 100 * (a2 / ceil2 - 1), CF, what="+% over ceiling")
+    row("b2_vsq", 307, "+117.65", 100 * (a2 / ceil2 - 1), CF, what="+% over ceiling")
     row("b2_ratio", 307, "2.18", a2 / ceil2, CF, what="ratio to ceiling")
     sl2 = B2.face_slacks(sym_faces([(1, 0), (0, 1)], GAMMA))
     row("b2_slack", 309, "0.014944", min(sl2), CF, what="tightest face slack",
@@ -612,8 +684,8 @@ def build_rows(logs=DEFAULT_LOGS, numeric=True):
     row("b3_ceil_pct", 356, "10.91", 100 * ceil1 / S_hex, CF, what="ceiling %")
     row("b3_sos_area", 356, "2.0377", sos[3]["area"], SOSSRC.format(3), SUP, what="deg-4 SOS area")
     row("b3_sos_pct", 356, "47.17", sos[3]["pct"], SOSSRC.format(3), SUP, what="deg-4 SOS %")
-    row("b3_detQ", 362, "19/20", 0.95 if F(1) * F(6, 5) - F(1, 4) == F(19, 20) else -1, CF, tex="19}{20",
-        cmp="exact", what="det Q3")
+    row("b3_detQ", 362, "19/20", F(1) * F(6, 5) - F(1, 2) ** 2, CF,
+        tex=r"\det Q_3 = \frac{19}{20}", cmp="exact", what="det Q3")
     row("b3_Lmin", 362, "0.1340", B3.min_L(), CF, what="min L3 on Omega",
         note="closed form min of L3 over the ellipse; dense boundary sampling agrees (0.13404); Lean proves only L3 >= 1/10")
     sl3 = B3.face_slacks(sym_faces(HEX, GAMMA))
@@ -623,7 +695,7 @@ def build_rows(logs=DEFAULT_LOGS, numeric=True):
     row("b3_pct", 364, "76.95", 100 * a3 / S_hex, CF, what="% of S")
     row("b3_ratio", 364, "7.05", a3 / ceil1, CF, what="ratio to ceiling")
     row("b3_vsos_x", 364, "1.63", a3 / sos[3]["area"], SOSSRC.format(3), SUP, what="x deg-4 SOS")
-    row("b3_vsos_pct", 364, "63.2", 100 * (a3 / sos[3]["area"] - 1), SOSSRC.format(3), SUP, what="+% vs SOS")
+    row("b3_vsos_pct", 364, "+63.2", 100 * (a3 / sos[3]["area"] - 1), SOSSRC.format(3), SUP, what="+% vs SOS")
     row("t3_ceil", 380, "0.4712", ceil1, CF, what="Table 3 ceiling")
     row("t3_ceil_pct", 380, "10.91", 100 * ceil1 / S_hex, CF, what="Table 3 ceiling %")
     row("t3_sos_area", 381, "2.0377", sos[3]["area"], SOSSRC.format(3), SUP, what="Table 3 SOS")
@@ -652,7 +724,7 @@ def build_rows(logs=DEFAULT_LOGS, numeric=True):
 
     frac4 = F(irwin_hall_cdf(F(5, 2), 4)) - F(irwin_hall_cdf(F(3, 2), 4))
     vol_S4 = float(frac4) * 2.4 ** 4
-    row("b4_volS_frac", 408, "115/192", 115 / 192 if frac4 == F(115, 192) else float(frac4), CF, tex="115}{192",
+    row("b4_volS_frac", 408, "115/192", frac4, CF, tex=r"= \frac{115}{192}",
         cmp="exact", what="Vol_4(S)/2.4^4 (exact)")
     row("b4_volS", 408, "19.8720", vol_S4, CF, what="Vol_4(S)")
     widths4 = [GAMMA - abs(a) for a in (0.9, 0.5, 0.3, 0.3)]
@@ -662,14 +734,14 @@ def build_rows(logs=DEFAULT_LOGS, numeric=True):
     row("b4_vol", 428, "1.4437", v4, CF, what="Vol_4(Omega_c4)")
     row("b4_pct", 428, "7.26", 100 * v4 / vol_S4, CF, what="% of S")
     row("b4_ratio", 428, "1.72", v4 / ceil4, CF, what="ratio to ceiling")
-    row("b4_vsq", 428, "72.0", 100 * (v4 / ceil4 - 1), CF, what="+% over ceiling")
+    row("b4_vsq", 428, "+72.0", 100 * (v4 / ceil4 - 1), CF, what="+% over ceiling")
     row("b4_Lmin", 430, "0.2085", B4.min_L(), CF, what="min L4 on Omega")
     row("b4_slack", 430, "0.03859", min(B4.face_slacks(sym_faces(B4_EDGES, GAMMA))), CF, what="tightest face slack",
         note=f"all ten slacks: {[round(x, 6) for x in B4.face_slacks(sym_faces(B4_EDGES, GAMMA))]}; none is 0.008509")
     if numeric:
         n4 = nagumo_bench4()
-        row("b4_nagumo", 412, "0.96", n4, NUM, what="Bench 4 max outward flow on u0 = 1.2 (sampled + Nelder-Mead)")
-        row("t4_nagumo", 463, "0.96", n4, NUM, what="Table 4 outward flow")
+        row("b4_nagumo", 412, "+0.96", n4, NUM, what="Bench 4 max outward flow on u0 = 1.2 (sampled + Nelder-Mead)")
+        row("t4_nagumo", 463, "+0.96", n4, NUM, what="Table 4 outward flow")
     row("t4_ceil", 464, "0.8394", ceil4, CF, what="Table 4 ceiling")
     row("t4_ceil_pct", 464, "4.22", 100 * ceil4 / vol_S4, CF, what="Table 4 ceiling %")
     row("t4_ceil_box", 464, "2.7216", 0.6 * 1.4 * 1.8 * 1.8, CF, what="Table 4 parallelepiped volume")
@@ -716,7 +788,7 @@ def build_rows(logs=DEFAULT_LOGS, numeric=True):
     row("b5_vol", 482, "2.3336", v5, CF, what="Vol_4(Omega_c5)")
     row("b5_pct", 482, "9.38", 100 * v5 / vol_S5, CF, what="% of S5")
     row("b5_ratio", 482, "2.19", v5 / ceil5, CF, what="ratio to ceiling")
-    row("b5_vsq", 482, "118.9", 100 * (v5 / ceil5 - 1), CF, what="+% over ceiling")
+    row("b5_vsq", 482, "+118.9", 100 * (v5 / ceil5 - 1), CF, what="+% over ceiling")
     row("b5_ceil", 482, "1.0659", ceil5, CF, note="pi^2/32 * (0.6*1.0 parallelogram in (u1,u2)) * 2.4^2",
         what="4D quadratic ceiling")
     row("b5_ceil_pct", 482, "4.28", 100 * ceil5 / vol_S5, CF, what="ceiling %")
@@ -732,13 +804,13 @@ def build_rows(logs=DEFAULT_LOGS, numeric=True):
     row("b6_area", 499, "3.1758", a6, CF, what="Area(Omega_c6)")
     row("b6_pct", 499, "55.13", 100 * a6 / S_box, CF, what="% of S6")
     row("b6_ratio", 499, "2.11", a6 / ceil6, CF, what="ratio to ceiling")
-    row("b6_vsq", 499, "110.6", 100 * (a6 / ceil6 - 1), CF, what="+% over ceiling")
+    row("b6_vsq", 499, "+110.6", 100 * (a6 / ceil6 - 1), CF, what="+% over ceiling")
     row("b6_ceil", 499, "1.5080", ceil6, CF, what="2D quadratic ceiling (pi/4 * 0.8 * 2.4)")
     row("b6_ceil_pct", 499, "26.18", 100 * ceil6 / S_box, CF, what="ceiling %")
     z, om = F(1) - F(4, 5), F(1, 10)
     V6 = (F(3, 5) * z * z + F(3, 5) * z * om + F(4, 5) * om * om) / (1 - F(5, 2) * z - F(3, 5) * om)
-    row("b6_V_at_switch", 502, "1/10", float(V6), CF, tex="V_6=1/10", cmp="exact", what="V6 at (1, 1/10)")
-    row("b6_mode_gap", 502, "1/20", float(F(2) * om - F(3, 2) * om), CF, tex="1/20", cmp="exact",
+    row("b6_V_at_switch", 502, "1/10", V6, CF, tex="V_6=1/10<c_6", cmp="exact", what="V6 at (1, 1/10)")
+    row("b6_mode_gap", 502, "1/20", F(2) * om - F(3, 2) * om, CF, tex="differ by $1/20$", cmp="exact",
         what="difference of omega-dot between modes at (1, 1/10)")
     row("f6_area", 507, "3.1758", a6, CF, what="Fig 6 caption area")
     row("f6_pct", 507, "55.13", 100 * a6 / S_box, CF, what="Fig 6 caption %")
@@ -757,7 +829,7 @@ def build_rows(logs=DEFAULT_LOGS, numeric=True):
     row("b7_pct", 521, "0.0993", 100 * v7 / vol_S7, CF, what="% of S7")
     row("b7_volS", 521, "1100.7531", vol_S7, CF, what="Vol_8(S7)")
     row("b7_ratio", 521, "1.26", v7 / ceil7, CF, what="ratio to ceiling")
-    row("b7_vsq", 521, "26.0", 100 * (v7 / ceil7 - 1), CF, what="+% over ceiling")
+    row("b7_vsq", 521, "+26.0", 100 * (v7 / ceil7 - 1), CF, what="+% over ceiling")
     row("b7_ceil", 521, "0.8679", ceil7, CF, what="8D quadratic ceiling")
     row("b7_e0_lo", 521, "-0.9679", lo7, CF, what="e0 range lower")
     row("b7_e0_hi", 521, "0.2479", hi7, CF, what="e0 range upper")
@@ -867,6 +939,9 @@ def build_rows(logs=DEFAULT_LOGS, numeric=True):
     row("n1_sweep_proj", 606, "252.44", fs["proj"], FS, what="best projective entry limit (sweep baseline)")
     row("n1_sweep_exit", 606, "252.45", fs["exit"], FS, what="safe-region exit time (sweep baseline)")
     row("n1_sweep_points", 606, "35", fs["n_points"], FS, tex="$35$", what="sweep parameter points")
+    row("n1_sweep_projective_wins", 606, "35", fs["projective_wins"], FS,
+        tex="a projective set with the larger entry limit at every one of its $35$ parameter points",
+        what="parameter points where projective beats both quadratics on entry time")
     row("n1_bolted", 606, "41.2", grab(nc, r"Bolted.*?Common Kernel-Verified N-1\s*:\s*[0-9.]+ pu \(([0-9.]+) ms\)"), NC,
         what="bolted-fault projective entry")
     row("t_master_n1_area", 634, "0.8958", a_n1, CF, what="master N-1 area")
@@ -920,8 +995,17 @@ def build_rows(logs=DEFAULT_LOGS, numeric=True):
 
 def finalize(rows, lines):
     """Locate each printed value in the tex and assign a status."""
+    # An unescaped % starts a TeX comment. Preserve \% and ignore a
+    # commented-out value even if it is on the expected line.
+    lines = [re.split(r"(?<!\\)(?:\\\\)*%", line, maxsplit=1)[0] for line in lines]
     for r in rows:
-        ln = locate(lines, r["tex_line"], r["tex_literal"])
+        if r["cmp"] == "exact":
+            hint = r["tex_line"]
+            ln = hint if 1 <= hint <= len(lines) and r["tex_literal"] in lines[hint-1] else None
+        elif r["paper"].startswith(("+", "-")):
+            ln = locate_signed(lines, r["tex_line"], r["tex_literal"], r["id"])
+        else:
+            ln = locate(lines, r["tex_line"], r["tex_literal"])
         r["tex_found"] = ln is not None
         r["tex_line_found"] = ln
         preset = r["preset"]
@@ -936,10 +1020,13 @@ def finalize(rows, lines):
                 continue
         if preset in ("superseded", "no generator", "machine-dependent"):
             r["status"] = preset
+        elif not r["tex_found"]:
+            r["status"] = "mismatched"
+        elif r["cmp"] == "exact":
+            equal = isinstance(r["regen"], F) and r["regen"] == F(r["paper"])
+            r["status"] = "matched" if equal else "mismatched"
         elif r["regen"] is None:
             r["status"] = "not run"
-        elif r["cmp"] == "exact":
-            r["status"] = "matched" if r["regen"] != -1 else "mismatched"
         else:
             r["status"] = "matched" if compare(r["paper"], r["regen"], r["cmp"]) else "mismatched"
     return rows
@@ -989,7 +1076,7 @@ def write_inventory(rows, path):
         f.write("Generators: `closed form` and `numeric` rows are computed in `scripts/paper_numbers.py` "
                 "(numeric rows are short RK4/quadrature recomputations from the paper's stated definitions; no other "
                 "script produces them). Script rows parse the stdout of that script. `results/...` rows read "
-                "committed outputs of slow scripts. Degree-4 SOS rows are marked superseded: their source is now "
+                "committed outputs of slow scripts. Degree-4 SOS comparisons use the saved estimates in "
                 "`results/sos_deg4/*.json`.\n\n")
         f.write("## Figures\n\n| figure | tex line | generator |\n|---|---|---|\n")
         for name, line, gen in FIGURES:
