@@ -4,7 +4,7 @@
 One command:
 
     python scripts/reproduce_all.py          # fast generators (about 1 minute)
-    python scripts/reproduce_all.py --full   # also rerun the slow sweeps (hours)
+    python scripts/reproduce_all.py --full   # also rerun the certificate family sweep
 
 Steps:
 1. Run every fast generator script and save its stdout in
@@ -17,10 +17,10 @@ Steps:
 4. Print the summary: matched / mismatched / superseded / no generator /
    machine-dependent / not run, and write results/reproduce/summary.txt.
 
-The slow generators (certificate_family_sweep.py, about 18 min on 2
-processes; the degree-4 SOS baseline, about 8 min per benchmark and not in
-this checkout) run only with --full; otherwise their committed outputs are
-read.  Exit status is that of paper_numbers.py (nonzero if any number
+The --full option reruns certificate_family_sweep.py. Both modes read the
+committed degree-4 SOS outputs from results/sos_deg4. The separate
+scripts/sos_deg4_baseline.py regenerates those estimates.
+Exit status is that of paper_numbers.py (nonzero if any number
 mismatches) or 2 if a generator fails.
 """
 
@@ -103,7 +103,7 @@ def main():
                     os.path.join(LOGS, "certificate_family_sweep.txt"))
         if rc:
             failures.append("certificate_family_sweep")
-        print("  degree-4 SOS baseline: no script in this checkout; results/sos_deg4/*.json are read as committed")
+        print("  Reading committed results/sos_deg4/*.json. Run scripts/sos_deg4_baseline.py separately to refresh them.")
 
     print("Figures (results/reproduce/figures/):")
     for name in FIGURES:
