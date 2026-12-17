@@ -32,6 +32,16 @@ class TestManuscriptMutations(unittest.TestCase):
         wrong = dict(self.rows["b6_mode_gap"], regen=0.5)
         self.assertEqual(pn.finalize([wrong], self.tex)[0]["status"], "mismatched")
 
+    def test_changed_printed_denominator_cannot_match_a_prefix(self):
+        row = self.rows["b6_mode_gap"].copy()
+        lines = self.tex.copy()
+        index = row["tex_line"] - 1
+        self.assertIn("1/20", lines[index])
+        lines[index] = lines[index].replace("1/20", "1/200")
+        lines[index+1] += " unrelated 1/20"
+        result = pn.finalize([row], lines)[0]
+        self.assertFalse(result["tex_found"])
+
     def test_reversed_table_sign_with_nearby_decoy(self):
         row = self.rows["t1_proj_vsq"].copy()
         lines = self.tex.copy()
