@@ -67,3 +67,6 @@ lean_lib Case9RadialAutoCert
 
 @[default_target]
 lean_lib RobustBoxSineCert
+
+@[default_target]
+lean_lib ProjectiveCBFInverter

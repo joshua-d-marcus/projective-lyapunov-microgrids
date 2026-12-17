@@ -86,6 +86,9 @@ jobs:
               "DroopMicrogrid.RobustBoxSineCert.phi_box_decay",
               "DroopMicrogrid.RobustBoxSineCert.V_net_hasDerivAt",
               "DroopMicrogrid.RobustBoxSineCert.robust_box_roa_theorem",
+              "DroopMicrogrid.ProjectiveCBFInverter.barrier_local_invariant",
+              "DroopMicrogrid.ProjectiveCBFInverter.omega_subset_box",
+              "DroopMicrogrid.ProjectiveCBFInverter.cbf_inverter_safe",
           ]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for thm in expected:
