@@ -61,3 +61,6 @@ lean_lib ProjectiveCBF where
 
 @[default_target]
 lean_lib NMinus1ContingencyCert
+
+@[default_target]
+lean_lib Case9RadialAutoCert

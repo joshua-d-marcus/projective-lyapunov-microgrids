@@ -6,6 +6,7 @@ Needs numpy, scipy and cvxpy (CLARABEL).
 import json
 import math
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -136,11 +137,12 @@ class TestEmittedDerivative(unittest.TestCase):
             out = os.path.join(tmp, "Case9RadialAutoCert.lean")
             ni.emit_lean_chordal(self.net, self.synth, out)
             src = open(out, encoding="utf-8").read()
+        code = re.sub(r"/-.*?-/", "", src, flags=re.DOTALL)
         for name in ("V_net_hasDerivAt", "phi_net_le_neg_decay", "vdot_net_le_neg_decay", "auto_net_roa_theorem"):
             self.assertIn(f"theorem {name}", src)
         self.assertIn("Ndot_net e * L_net e - N_net e * Ldot_net e", src)
-        self.assertNotIn("sorry", src)
-        self.assertNotIn("native_decide", src)
+        self.assertIsNone(re.search(r"\bsorry\b", code))
+        self.assertNotIn("native_decide", code)
 
 
 class TestImportedEquilibrium(unittest.TestCase):
