@@ -45,19 +45,49 @@ MODES = [
     ("phi_mode3_line01_out_neg", (0, 1, 1)),
 ]
 
-C1 = 2 * z1 - sp.Rational(3, 2) * z1**2 + sp.Rational(3, 2) * z2**2
-C2 = 2 * z2 - 3 * z1 * z2
-E = sp.Rational(1, 4) * (1 - sp.Rational(3, 2) * z1) - (z1**2 + z2**2)
+# Each target is a certificate V = (z1^2 + z2^2) / (1 - a z1) <= c with region E = c (1 - a z1) - N >= 0.
+#   "base":   NMinus1ContingencyCert.lean, a = 3/2, c = 1/4 (the module's Phi_mode and inOmegaN1).
+#   "family": NMinus1ProjectiveFamily.lean, a = 160/231, c = 17787/32000 (the disk InDisk).
+TARGETS = {
+    "base": dict(
+        a=sp.Rational(3, 2), c=sp.Rational(1, 4),
+        names=[n for n, _ in MODES],
+        hyp="inOmegaN1 z1 z2", phi="Phi_mode",
+        hE_tac="unfold inOmegaN1 E_n1 L_n1 N_n1 cN1 at h; linarith",
+        C1_lean="2 * z1 - (3 / 2 : ℝ) * z1 ^ 2 + (3 / 2 : ℝ) * z2 ^ 2",
+        C2_lean="2 * z2 - 3 * z1 * z2",
+        unfold="unfold Phi_mode f1_mode f2_mode L_n1 N_n1"),
+    "family": dict(
+        a=sp.Rational(160, 231), c=sp.Rational(17787, 32000),
+        names=["phi_fam_mode0_intact_neg", "phi_fam_mode1_line12_out_neg",
+               "phi_fam_mode2_line02_out_neg", "phi_fam_mode3_line01_out_neg"],
+        hyp="InDisk z1 z2", phi="PhiFam",
+        hE_tac="unfold InDisk at h; nlinarith only [h]",
+        C1_lean="2 * z1 - (160 / 231 : ℝ) * z1 ^ 2 + (160 / 231 : ℝ) * z2 ^ 2",
+        C2_lean="2 * z2 - (320 / 231 : ℝ) * z1 * z2",
+        unfold="unfold PhiFam f1_mode f2_mode L a"),
+}
+
+
+def use_target(name):
+    """Set the module-level polynomials C1, C2, E and SYM_C for one target."""
+    global C1, C2, E, SYM_C, TG
+    TG = TARGETS[name]
+    a, c = TG["a"], TG["c"]
+    N = z1**2 + z2**2
+    C1 = sp.expand((1 - a * z1) * 2 * z1 + a * N)
+    C2 = sp.expand((1 - a * z1) * 2 * z2)
+    E = sp.expand(c * (1 - a * z1) - N)
+    SYM_C = {
+        "-C1": -C1, "2/5C1": GC * C1, "-C2": -C2, "2/5C2": GC * C2,
+        "-(C1-C2)": -(C1 - C2), "2/5(C1+C2)": GC * (C1 + C2),
+    }
 
 # Lean spellings of the multipliers.
 LEAN_C = {
     "-C1": "(-C1)", "2/5C1": "((2 / 5 : ℝ) * C1)",
     "-C2": "(-C2)", "2/5C2": "((2 / 5 : ℝ) * C2)",
     "-(C1-C2)": "(-(C1 - C2))", "2/5(C1+C2)": "((2 / 5 : ℝ) * (C1 + C2))",
-}
-SYM_C = {
-    "-C1": -C1, "2/5C1": GC * C1, "-C2": -C2, "2/5C2": GC * C2,
-    "-(C1-C2)": -(C1 - C2), "2/5(C1+C2)": GC * (C1 + C2),
 }
 
 
@@ -125,6 +155,15 @@ def poly_lean(p):
     for (a, b), c in sorted(P.terms(), key=lambda t: (t[0][0], t[0][1])):
         terms.append(f"{q(c)} * ({mono_lean((a, b))})" if (a, b) != (0, 0) else q(c))
     return " + ".join(terms)
+
+
+def elean(p):
+    """Lean spelling of the region polynomial, in the order used by the committed base file."""
+    P = sp.Poly(sp.expand(p), z1, z2)
+    order = [(0, 0), (0, 2), (1, 0), (2, 0)]
+    assert set(m for m, _ in P.terms()) <= set(order)
+    d = dict(P.terms())
+    return " + ".join(q(d[m]) if m == (0, 0) else f"{q(d[m])} * ({mono_lean(m)})" for m in order if m in d)
 
 
 def monos(lo, hi):
@@ -238,7 +277,7 @@ def certify(b):
 def lean_theorem(name, b, cert):
     b01, b02, b12 = b
     args = f"({b01} : ℝ) ({b02} : ℝ) ({b12} : ℝ)"
-    Elean = "(1 / 4 : ℝ) + (-1 : ℝ) * (z2 ^ 2) + (-3 / 8 : ℝ) * (z1) + (-1 : ℝ) * (z1 ^ 2)"
+    Elean = elean(E)
     rew, hbs, hnames, alg = [], [], [], []
     for kind, line, key in cert["terms"]:
         a, sr, cr, H, a_s, h_s, hs, hc = LINES[line]
@@ -252,14 +291,14 @@ def lean_theorem(name, b, cert):
     Tl = poly_lean(cert["T"])
     lines = [
         "set_option maxHeartbeats 1200000 in",
-        f"theorem {name} (z1 z2 : ℝ) (h : inOmegaN1 z1 z2) :",
-        f"    Phi_mode {args} z1 z2 ≤ -(1 / 200 : ℝ) * (z1 ^ 2 + z2 ^ 2) := by",
-        f"  have hE : 0 ≤ {Elean} := by unfold inOmegaN1 E_n1 L_n1 N_n1 cN1 at h; linarith",
-        "  set C1 : ℝ := 2 * z1 - (3 / 2 : ℝ) * z1 ^ 2 + (3 / 2 : ℝ) * z2 ^ 2",
-        "  set C2 : ℝ := 2 * z2 - 3 * z1 * z2",
-        f"  have hrew : Phi_mode {args} z1 z2 =",
+        f"theorem {name} (z1 z2 : ℝ) (h : {TG['hyp']}) :",
+        f"    {TG['phi']} {args} z1 z2 ≤ -(1 / 200 : ℝ) * (z1 ^ 2 + z2 ^ 2) := by",
+        f"  have hE : 0 ≤ {Elean} := by {TG['hE_tac']}",
+        f"  set C1 : ℝ := {TG['C1_lean']}",
+        f"  set C2 : ℝ := {TG['C2_lean']}",
+        f"  have hrew : {TG['phi']} {args} z1 z2 =",
         "      " + " + ".join(rew) + " := by",
-        "    unfold Phi_mode f1_mode f2_mode L_n1 N_n1; dsimp only [C1, C2]; ring",
+        f"    {TG['unfold']}; dsimp only [C1, C2]; ring",
         *hbs,
         "  let S : ℝ :=",
         "    " + ldlt_lean(cert["lS"], cert["vS"]),
@@ -280,16 +319,19 @@ def lean_theorem(name, b, cert):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--write", help="Lean file whose phi_mode theorems are replaced in place")
+    ap.add_argument("--target", choices=sorted(TARGETS), default="base",
+                    help="base: NMinus1ContingencyCert.lean; family: NMinus1ProjectiveFamily.lean")
     args = ap.parse_args()
+    use_target(args.target)
     blocks = {}
-    for name, b in MODES:
+    for (_, b), name in zip(MODES, TG["names"]):
         cert = certify(b)
         print(f"{name} {b}: SDP margin {cert['margin']:.3e}, exact identity and LDL^T checks passed")
         blocks[name] = lean_theorem(name, b, cert)
     if args.write:
         src = open(args.write).read()
-        for name, _ in MODES:
-            pat = re.compile(r"set_option maxHeartbeats 1200000 in\ntheorem " + name + r" .*?(?=set_option maxHeartbeats|inductive ContingencyMode)", re.S)
+        for name in TG["names"]:
+            pat = re.compile(r"set_option maxHeartbeats 1200000 in\ntheorem " + name + r" .*?(?=set_option maxHeartbeats|inductive ContingencyMode|-- end of generated decay theorems)", re.S)
             src, n = pat.subn(lambda _m: blocks[name], src, count=1)
             if n != 1:
                 sys.exit(f"could not locate {name}")
