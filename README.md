@@ -10,6 +10,8 @@ All 29 Lean modules build with **zero `sorry`, zero `native_decide`**, and every
 
 Repository: <https://github.com/joshua-d-marcus/projective-lyapunov-microgrids>
 
+See the [claims index](CLAIMS.md) and [open problems](open_problems.md) for the model assumptions and acceptance checks.
+
 ## Formalization Scope & Trust Boundary
 
 **Inside the Lean 4 kernel**, for each benchmark certificate:

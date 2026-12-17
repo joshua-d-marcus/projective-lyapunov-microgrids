@@ -1,0 +1,47 @@
+#!/bin/sh
+# Enforces the branching rules in AGENTS.md section 4 (four levels).
+# Enable once per clone:  git config core.hooksPath .githooks
+# - Names: main | branch/<problem> | twig/<problem>-<approach> |
+#   leaf/<twig>-<step>. Problems are listed in AGENTS.md.
+# - main, every branch and every twig are merge-only on their
+#   first-parent line: each non-root commit must be a merge commit.
+# The merge-only rule starts at adoption in this repository.
+adoption=4bf86e811f7907bb63418140476b5c3364b9cbfd
+zero=0000000000000000000000000000000000000000
+problems='microgrids|repo'
+part='[a-z0-9]+(-[a-z0-9]+)*'
+fail=0
+check_merges() {
+  # $1 = tip sha, $2 = base sha, $3 = ref name
+  for c in $(git rev-list --first-parent "$1" ${2:+"^$2"}); do
+    parents=$(git rev-list --parents -n 1 "$c" | wc -w)
+    [ "$parents" -eq 1 ] && continue            # root commit
+    if [ "$parents" -lt 3 ]; then
+      echo "pre-push: $3 contains a non-merge commit on its main line: $c $(git log -1 --format=%s "$c")" >&2
+      fail=1
+    fi
+  done
+}
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ "$local_sha" = "$zero" ] && continue        # branch deletion
+  case "$remote_ref" in
+    refs/tags/*) continue ;;
+    refs/heads/*) name=${remote_ref#refs/heads/} ;;
+    *) continue ;;
+  esac
+  if ! printf '%s\n' "$name" | grep -Eq "^(main|branch/($problems)|twig/($problems)-$part|leaf/($problems)-$part-[0-9][0-9]-$part)$"; then
+    echo "pre-push: branch name '$name' does not follow AGENTS.md section 4" >&2
+    fail=1
+    continue
+  fi
+  case "$name" in
+    main|twig/*|branch/*)
+      if ! git merge-base --is-ancestor "$adoption" "$local_sha"; then
+        echo "pre-push: $name must descend from the adoption commit" >&2
+        fail=1
+        continue
+      fi
+      check_merges "$local_sha" "$adoption" "$name" ;;
+  esac
+done
+exit $fail
