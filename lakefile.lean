@@ -79,3 +79,6 @@ lean_lib TrajectoryExistence
 
 @[default_target]
 lean_lib SolutionExistence
+
+@[default_target]
+lean_lib NMinus1ProjectiveFamily
