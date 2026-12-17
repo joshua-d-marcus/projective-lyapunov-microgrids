@@ -70,3 +70,6 @@ lean_lib RobustBoxSineCert
 
 @[default_target]
 lean_lib ProjectiveCBFInverter
+
+@[default_target]
+lean_lib QuadraticCeiling

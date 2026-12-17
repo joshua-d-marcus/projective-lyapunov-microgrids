@@ -89,6 +89,8 @@ jobs:
               "DroopMicrogrid.ProjectiveCBFInverter.barrier_local_invariant",
               "DroopMicrogrid.ProjectiveCBFInverter.omega_subset_box",
               "DroopMicrogrid.ProjectiveCBFInverter.cbf_inverter_safe",
+              "DroopMicrogrid.QuadraticCeiling.symSet_eq",
+              "DroopMicrogrid.QuadraticCeiling.quad_obstruction",
           ]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for thm in expected:
