@@ -14,7 +14,8 @@ The table records module and theorem names for individual instances.
 ## Coupled feeder transfer test
 
 For the [specified damping and field](open_problems.md), `witness_boundary`
-and `boundaryRate_neg` in Case9CoupledBoundary.lean give E = 0 and a
+and `boundaryRate_neg` in Case9CoupledBoundary.lean give E = 0 at
+e = (6, 0, 0, 0, 0, 2, 3, 4)/25 and a
 directional derivative below −1/125. The conditional theorems
 `coupled_boundary_derivative` and `immediate_exit` require a supplied
 path with the specified instantaneous velocities. The separate theorem

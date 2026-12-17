@@ -41,7 +41,7 @@ and positive damping D₂ = 0.1 and D₃…D₉ = 1. The damping is an explicit
 choice. For any supplied path with the specified instantaneous velocities
 at `witness`, `immediate_exit` states that the path starts on the boundary
 and lies outside for every sufficiently small positive time increment.
-The additional theorem `exists_exiting_solution` constructs a local solution
+The theorem `exists_exiting_solution` constructs a local solution
 through that point by Picard–Lindelöf. This rules out invariance of this
 envelope for the specified coupled field. It leaves the diagonal theorem
 intact and says nothing about instability of the feeder.

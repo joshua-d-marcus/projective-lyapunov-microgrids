@@ -88,11 +88,13 @@ theorem coupled_boundary_derivative (φ : ℝ → RD) (t : ℝ) (hp : φ t = wit
   have hL := (hasDerivAt_const t (1 : ℝ)).sub ((hv 0).const_mul 2)
   unfold E_net N_net L_net
   convert (hL.const_mul (1 / 5 : ℝ)).sub hN using 1
-  all_goals
-    try rfl
-  all_goals
-    rw [hp]
-    norm_num [boundaryRate, witness] <;> ring
+  all_goals try rfl
+  -- Lean 4.16 does not simplify all projections of an eight-entry vector.
+  simp only [hp, show witness 0 = 6 / 25 from rfl, show witness 1 = 0 from rfl,
+    show witness 2 = 0 from rfl, show witness 3 = 0 from rfl,
+    show witness 4 = 0 from rfl, show witness 5 = 2 / 25 from rfl,
+    show witness 6 = 3 / 25 from rfl, show witness 7 = 4 / 25 from rfl]
+  norm_num [boundaryRate] <;> ring
 
 open Filter Topology
 
@@ -124,7 +126,23 @@ theorem exists_exiting_solution :
       ∀ᶠ t in 𝓝[>] (0 : ℝ), ¬ inOmegaNet (φ t) := by
   have hf : ContDiff ℝ 1 coupledField := by
     refine contDiff_pi.2 fun i => ?_
-    fin_cases i <;> norm_num [coupledField, hub, flow] <;> fun_prop
+    fin_cases i
+    · change ContDiff ℝ 1 (fun e : RD => hub e)
+      norm_num [hub, flow] <;> fun_prop
+    · change ContDiff ℝ 1 (fun e : RD => 1 / 10 - flow (349 / 10000 + e 1))
+      norm_num [flow] <;> fun_prop
+    · change ContDiff ℝ 1 (fun e : RD => 1 / 10 - flow (349 / 10000 + e 2))
+      norm_num [flow] <;> fun_prop
+    · change ContDiff ℝ 1 (fun e : RD => 1 / 10 - flow (349 / 10000 + e 3))
+      norm_num [flow] <;> fun_prop
+    · change ContDiff ℝ 1 (fun e : RD => 1 / 10 - flow (349 / 10000 + e 4))
+      norm_num [flow] <;> fun_prop
+    · change ContDiff ℝ 1 (fun e : RD => 1 / 5 - flow (347 / 5000 + e 5) - hub e)
+      norm_num [hub, flow] <;> fun_prop
+    · change ContDiff ℝ 1 (fun e : RD => 3 / 20 - flow (261 / 5000 + e 6) - hub e)
+      norm_num [hub, flow] <;> fun_prop
+    · change ContDiff ℝ 1 (fun e : RD => 3 / 20 - flow (261 / 5000 + e 7) - hub e)
+      norm_num [hub, flow] <;> fun_prop
   obtain ⟨φ, h0, ε, hε, hφ⟩ :=
     exists_forall_hasDerivAt_Ioo_eq_of_contDiffAt (x₀ := witness) 0 hf.contDiffAt
   have hv := hφ 0 ⟨by linarith, by linarith⟩
