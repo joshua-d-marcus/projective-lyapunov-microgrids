@@ -20,7 +20,7 @@ Repository: <https://github.com/joshua-d-marcus/projective-lyapunov-microgrids>
 - **Trajectory theorems** (`TrajectoryStability.lean` and the `*_roa_theorem`s in the extension modules): for **any given** continuous $\varphi$ that satisfies the ODE (`HasDerivAt`) for $t \ge 0$ with $\varphi(0) \in \Omega_c$, Lean proves $\varphi(t) \in \Omega_c \subseteq \mathcal{S}$ for all $t \ge 0$ and $\varphi(t) \to x^*$.
 
 **Outside Lean 4:**
-- Existence and uniqueness of ODE solutions. The trajectory theorems take a solution as a hypothesis; they do not construct one. For the hybrid current-limited model (Benchmark 6) the solution concept is a Filippov solution with an admissible switching selector, also supplied as a hypothesis.
+- Existence and uniqueness of ODE solutions. The trajectory theorems take a solution as a hypothesis; they do not construct one. For the hybrid current-limited model (Benchmark 6), Lean checks convex-hull decay and a trajectory theorem with an admissible selector and two-sided component derivatives at every nonnegative time. Ordinary absolutely continuous Filippov paths need not meet that hypothesis at a switch. The paper gives a separate analytical almost-everywhere argument; the exported Lean theorem states invariance and convergence, not a rate.
 - All areas, volumes and percentages of $\mathcal{S}$, the quadratic-ceiling values, the "true RoA" figures (RK4 simulation on a grid), critical clearing times, and CBF latency figures. These come from Python scripts or from the paper, not from Lean.
 - The degree-4 SOS comparison baselines in the paper. The "globally optimized" degree-4 baseline is a multi-seed differential-evolution search, so it is a heuristic best found, not a certified optimum. The script that produced it is not in this repository.
 - The general-dimension quadratic ceiling (paper Theorem 3.1 / Corollary 3.2). Lean formalizes only the benchmark-specific symmetrized-box inclusions (`symmetrized_obstruction`, `symmetrized_obstruction_2nd`).
@@ -74,6 +74,7 @@ python3 scripts/projective_verify.py --matpower examples/case9_radial.m --emit-l
 python3 scripts/engineering_payoff.py
 python3 scripts/projective_cbf_sim.py   # latency figures are machine-dependent
 python3 scripts/n_minus_1_cct.py
+python3 scripts/n_minus_1_comparison.py  # analytic same-mode generation-trip comparison
 ```
 
 A falsification pass that finds no counterexample is not a proof; only the emitted Lean file, once it compiles, is a check.

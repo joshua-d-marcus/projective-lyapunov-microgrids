@@ -12,15 +12,17 @@ across all 4 post-fault topologies of the 3-bus lossy ring (R/X = 0.4):
   - Mode 3: N-1 outage of line (0,1) (b01=0, b02=1, b12=1)
 
 Computes:
-  1. Exact 2D area of Omega_N1 vs safe region S_N1 and symmetric quadratic baseline Q_N1.
+  1. Exact 2D area of Omega_N1 vs safe region S_N1 and geometric reference disk Q_N1 (containment only).
   2. Critical Clearing Time (CCT, 1 pu = 100 ms) for:
      (a) Bolted 3-phase fault at Bus 1 cleared by tripping each line (Modes 0-3)
      (b) Bus 1 generation-trip / load-rejection step (-P1*) cleared into each mode.
 """
 
 import math
-import numpy as np
+
 from scipy.integrate import solve_ivp
+
+from n_minus_1_comparison import entry_limits_ms, verify_certificate
 
 B, G = 1.0, 0.4
 U1S, U2S = 0.5, 0.2
@@ -121,8 +123,8 @@ def main():
     area_omega = math.pi * (r_omega ** 2)
     area_quad = math.pi * C_QUAD
     print(f"Exact 2D Safe Region Area Vol_2(S_N1)      : {area_S:.4f}")
-    print(f"Exact 2D Symmetric Quad Area Vol_2(Q_N1)   : {area_quad:.4f} ({100*area_quad/area_S:.2f}% of S_N1)")
-    print(f"Exact 2D Common N-1 Envelope Vol_2(Om_N1)  : {area_omega:.4f} ({100*area_omega/area_S:.2f}% of S_N1, {area_omega/area_quad:.2f}x quad)")
+    print(f"Exact 2D Geometric Disk Area Vol_2(Q_N1)   : {area_quad:.4f} ({100*area_quad/area_S:.2f}% of S_N1)")
+    print(f"Exact 2D Common N-1 Envelope Vol_2(Om_N1)  : {area_omega:.4f} ({100*area_omega/area_S:.2f}% of S_N1, {area_omega/area_quad:.2f}x geometric disk)")
     print(f"  z1 interval in Omega_N1: [{-3/16 - r_omega:.4f}, {-3/16 + r_omega:.4f}]")
     print(f"  z1 interval in Q_N1    : [{-math.sqrt(C_QUAD):.4f}, {math.sqrt(C_QUAD):.4f}]")
 
@@ -140,11 +142,15 @@ def main():
         print(f"\n--- Disturbance: {dist_name} (1 pu = 100 ms) ---")
         cct_q = find_cct(f_ode, in_quad_n1)
         cct_p = find_cct(f_ode, in_omega_n1)
-        print(f"  Common Symmetric Quad CCT    : {cct_q:.4f} pu ({cct_q*100:.1f} ms)")
-        print(f"  Common Kernel-Verified N-1   : {cct_p:.4f} pu ({cct_p*100:.1f} ms)  [{cct_p/cct_q:.2f}x quad]")
+        print(f"  Geometric Disk Entry Limit    : {cct_q:.4f} pu ({cct_q*100:.1f} ms)")
+        print(f"  Common Kernel-Verified N-1   : {cct_p:.4f} pu ({cct_p*100:.1f} ms)")
+        if f_ode is fault_gen_trip:
+            verify_certificate()
+            cct_analytic_ms = entry_limits_ms(P1_STAR)[2]
+            print(f"  Analytically Certified Quad : {cct_analytic_ms:.2f} ms (same four modes)")
         for mname, b01, b02, b12 in modes:
             cct_true = find_cct(f_ode, is_truly_safe_mode(b01, b02, b12))
-            print(f"    {mname:34s} True RK4 CCT: {cct_true:.4f} pu ({cct_true*100:.1f} ms)  [Om_N1 covers {100*cct_p/cct_true:.1f}%]")
+            print(f"    {mname:34s} Numerical RK45 safety proxy: {cct_true:.4f} pu ({cct_true*100:.1f} ms)  [Om_N1 covers {100*cct_p/cct_true:.1f}%]")
 
 
 if __name__ == "__main__":

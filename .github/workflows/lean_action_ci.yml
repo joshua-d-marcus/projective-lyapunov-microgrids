@@ -21,6 +21,8 @@ jobs:
 
       - name: Fetch Mathlib cache, build Lean 4 proofs, and enforce axiom audit
         run: |
+          # Without pipefail the step takes tee's exit code, so a failed build passes.
+          set -o pipefail
           lake exe cache get
           lake build | tee build.log
           python3 - <<'PY'
