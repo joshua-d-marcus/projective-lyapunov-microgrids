@@ -10,7 +10,7 @@ Order: 1–2, 1–6, 1–7, 1–8, 1–9, 2–3, 2–4, 2–5.
 
 This field retains both directed lossy flows at each shared bus. It is
 distinct from f_net. The trajectory statement is conditional on the
-instantaneous velocities. No existence or operational guarantee is assumed.
+instantaneous velocities. Local existence is proved below. No operational guarantee follows.
 -/
 
 namespace DroopMicrogrid.Case9Coupled
@@ -113,6 +113,24 @@ theorem immediate_exit (φ : ℝ → RD) (t : ℝ) (hp : φ t = witness)
   exact (not_lt_of_ge (mul_nonneg (inv_pos.mpr hpos).le
     (sub_nonneg.mpr (hzero.le.trans hin)))) hlt
 
+attribute [local fun_prop] Real.contDiff_sin Real.contDiff_cos
+
+set_option maxHeartbeats 1000000 in
+/-- The exit test is nonvacuous. A local solution of this particular coupled
+    ODE starts in the generated envelope and leaves it immediately. -/
+theorem exists_exiting_solution :
+    ∃ φ : ℝ → RD, φ 0 = witness ∧ inOmegaNet (φ 0) ∧
+      (∃ ε > (0 : ℝ), ∀ t ∈ Set.Ioo (0 - ε) (0 + ε), HasDerivAt φ (coupledField (φ t)) t) ∧
+      ∀ᶠ t in 𝓝[>] (0 : ℝ), ¬ inOmegaNet (φ t) := by
+  have hf : ContDiff ℝ 1 coupledField := by
+    refine contDiff_pi.2 fun i => ?_
+    fin_cases i <;> norm_num [coupledField, hub, flow] <;> fun_prop
+  obtain ⟨φ, h0, ε, hε, hφ⟩ :=
+    exists_forall_hasDerivAt_Ioo_eq_of_contDiffAt (x₀ := witness) 0 hf.contDiffAt
+  have hv := hφ 0 ⟨by linarith, by linarith⟩
+  obtain ⟨hin, hout⟩ := immediate_exit φ 0 h0 (fun i => hasDerivAt_pi.1 hv i)
+  exact ⟨φ, h0, hin, ⟨ε, hε, hφ⟩, by simpa only [zero_add] using hout⟩
+
 end
 end DroopMicrogrid.Case9Coupled
 
@@ -120,3 +138,4 @@ end DroopMicrogrid.Case9Coupled
 #print axioms DroopMicrogrid.Case9Coupled.boundaryRate_neg
 #print axioms DroopMicrogrid.Case9Coupled.coupled_boundary_derivative
 #print axioms DroopMicrogrid.Case9Coupled.immediate_exit
+#print axioms DroopMicrogrid.Case9Coupled.exists_exiting_solution

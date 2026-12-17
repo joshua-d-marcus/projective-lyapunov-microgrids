@@ -105,6 +105,7 @@ jobs:
               "DroopMicrogrid.Case9Coupled.boundaryRate_neg",
               "DroopMicrogrid.Case9Coupled.coupled_boundary_derivative",
               "DroopMicrogrid.Case9Coupled.immediate_exit",
+              "DroopMicrogrid.Case9Coupled.exists_exiting_solution",
           ]
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for thm in expected:

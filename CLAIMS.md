@@ -17,8 +17,11 @@ For the [specified damping and field](open_problems.md), `witness_boundary`
 and `boundaryRate_neg` in Case9CoupledBoundary.lean give E = 0 and a
 directional derivative below −1/125. The conditional theorems
 `coupled_boundary_derivative` and `immediate_exit` require a supplied
-path with the specified instantaneous velocities. No solution existence
-or instability conclusion follows from these statements alone.
+path with the specified instantaneous velocities. The separate theorem
+`exists_exiting_solution` uses local Picard–Lindelöf existence at this
+witness to exhibit a coupled solution that immediately leaves. This
+precludes invariance of this envelope for this field. It does not
+establish instability or failure for every damping choice.
 The separate numerical bounds for generator and line limits come from
 scripts/check_case9_boundary.py and the argument in open_problems.md.
 They are outside the kernel.

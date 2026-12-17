@@ -41,8 +41,10 @@ and positive damping D₂ = 0.1 and D₃…D₉ = 1. The damping is an explicit
 choice. For any supplied path with the specified instantaneous velocities
 at `witness`, `immediate_exit` states that the path starts on the boundary
 and lies outside for every sufficiently small positive time increment.
-This conditional result concerns one envelope. It implies neither instability
-nor existence of the path. The diagonal theorem concerns another field.
+The additional theorem `exists_exiting_solution` constructs a local solution
+through that point by Picard–Lindelöf. This rules out invariance of this
+envelope for the specified coupled field. It leaves the diagonal theorem
+intact and says nothing about instability of the feeder.
 
 Run `python3 scripts/check_case9_boundary.py` for an independent rational
 check. It also bounds the slack power required by any equilibrium in a
