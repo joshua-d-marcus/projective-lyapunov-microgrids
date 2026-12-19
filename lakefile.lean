@@ -82,3 +82,6 @@ lean_lib SolutionExistence
 
 @[default_target]
 lean_lib NMinus1ProjectiveFamily
+
+@[default_target]
+lean_lib Case9CoupledBoundary

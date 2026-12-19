@@ -468,8 +468,17 @@ def _round4(x):
     return Fraction(round(x * 10000), 10000)
 
 
-def synthesize_chordal_network(net: dict, gamma_max=Fraction(6, 5), eps_decay=Fraction(1, 50)) -> dict:
+def _require_decoupled(model):
+    if not isinstance(model, str) or model != "decoupled":
+        raise ValueError("Certification of coupled network dynamics is unsupported. "
+                         "Pass model='decoupled' to use the normalized per-branch surrogate.")
+
+
+def synthesize_chordal_network(net: dict, gamma_max=Fraction(6, 5), eps_decay=Fraction(1, 50),
+                               *, model=None) -> dict:
     """
+    Requires model='decoupled'. Generator and line limits are unchecked.
+
     Synthesize a chordal-sparse projective rational Lyapunov certificate
     V(e) = (sum_k q_k e_k^2) / (1 - w0 e_0) for the decoupled per-branch model
 
@@ -487,6 +496,7 @@ def synthesize_chordal_network(net: dict, gamma_max=Fraction(6, 5), eps_decay=Fr
       branch: 2 q_k x f_k(x) + M q_k x^2               <= -eps x^2        on E_k(x) >= 0
     which together give Phi <= -(eps * L_lb) * |e|^2 on Omega_c.
     """
+    _require_decoupled(model)
     import projective_verify as pv
 
     decomp = chordal_tree_decomposition(net)
@@ -733,14 +743,17 @@ private lemma hc_b{k} : |Real.cos {a} - {_f2l(c0)}| ≤ 1 / 10000 :=
     (by unfold cosHiNonneg SCALER SCALE fdiv cdiv; norm_num)"""
 
 
-def emit_lean_chordal(net: dict, synth: dict, out_path: str) -> str:
-    """Emit a self-contained Lean 4 module for the chordal-sparse radial network certificate.
+def emit_lean_chordal(net: dict, synth: dict, out_path: str, *, model=None) -> str:
+    """Emit the normalized per-branch surrogate with model='decoupled'.
+
+    Generator and line limits are unchecked.
 
     The module states the model ODE (`f_net`), proves that `V_net ∘ φ` has derivative
     `Vdot_net = (Ndot_net * L_net - N_net * Ldot_net) / L_net^2` along any trajectory of
     that ODE (`V_net_hasDerivAt`), bounds the numerator on `Ω_c` (`phi_net_le_neg_decay`),
     and concludes invariance of `Ω_c` and convergence (`auto_net_roa_theorem`).
     """
+    _require_decoupled(model)
     d = synth["d"]
     w0, c, eps, M = synth["w0"], synth["c"], synth["eps_decay"], synth["M_star"]
     L_lb, L_max = synth["L_lb"], synth["L_max"]

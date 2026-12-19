@@ -99,7 +99,7 @@ class TestEmittedDerivative(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.net = ni.parse_matpower_m(CASE9)
-        cls.synth = ni.synthesize_chordal_network(cls.net)
+        cls.synth = ni.synthesize_chordal_network(cls.net, model="decoupled")
 
     def _points(self, n=200, seed=1):
         rng = np.random.default_rng(seed)
@@ -135,7 +135,7 @@ class TestEmittedDerivative(unittest.TestCase):
     def test_lean_ties_derivative_to_decay(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = os.path.join(tmp, "Case9RadialAutoCert.lean")
-            ni.emit_lean_chordal(self.net, self.synth, out)
+            ni.emit_lean_chordal(self.net, self.synth, out, model="decoupled")
             src = open(out, encoding="utf-8").read()
         code = re.sub(r"/-.*?-/", "", src, flags=re.DOTALL)
         for name in ("V_net_hasDerivAt", "phi_net_le_neg_decay", "vdot_net_le_neg_decay", "auto_net_roa_theorem",
