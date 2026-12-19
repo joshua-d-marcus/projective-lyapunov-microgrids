@@ -1,5 +1,5 @@
-paper_numbers: 330 numbers -> results/reproduce/paper_numbers.csv
-  matched            320
+paper_numbers: 334 numbers -> results/reproduce/paper_numbers.csv
+  matched            324
   mismatched         0
   superseded         0
   no generator       6
@@ -8,5 +8,5 @@ paper_numbers: 330 numbers -> results/reproduce/paper_numbers.csv
 
 Comparison refreshed with scripts/paper_numbers.py --require-logs using
 the saved generator logs and solver results. No search timings were remeasured.
-Python 3.13.18 on Linux aarch64, NumPy 2.5.5, SciPy 1.18.1,
+Python 3.13.18 on Linux x86_64, NumPy 2.5.5, SciPy 1.18.1,
 Matplotlib 3.11.2, CVXPY 1.9.4.
