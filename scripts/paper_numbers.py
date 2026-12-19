@@ -63,6 +63,16 @@ LOCATOR_WINDOW = 25  # lines searched around the expected tex line
 # Geometry of projective sublevel sets  {z : z'Qz <= c (1 - w'z)}
 # ---------------------------------------------------------------------------
 
+def monomial_basis_size(d, deg, constant=True):
+    """Monomials of total degree <= deg in d variables (degree >= 1 if constant is False)."""
+    return math.comb(d + deg, deg) - (0 if constant else 1)
+
+
+def gram_entries(n):
+    """Independent entries of a symmetric n x n Gram matrix."""
+    return n * (n + 1) // 2
+
+
 def unit_ball_volume(d):
     return math.pi ** (d / 2) / math.gamma(d / 2 + 1)
 
@@ -532,8 +542,9 @@ def build_rows(logs=DEFAULT_LOGS, numeric=True):
     row("intro_b4_ratio", 106, "1.72", v4 / ceil4, CF, what="Bench 4 vol / 4D ceiling")
     row("intro_b5_ratio", 106, "2.19", v5 / ceil5, CF, what="Bench 5 vol / 4D ceiling")
     row("intro_b6_ratio", 107, "2.11", a6 / ceil6, CF, what="Bench 6 area / 2D ceiling")
-    row("intro_b7_gram", 107, "246", (164 * 165 / 2) / (10 * 11 / 2), CF,
-        note="13,530 dense Gram variables / 55 clique Gram variables", what="Gram reduction")
+    row("intro_b7_gram", 107, "246", gram_entries(monomial_basis_size(8, 3, False)) / gram_entries(
+        monomial_basis_size(2, 3, True)), CF,
+        note="13,530 dense independent Gram entries / 55 in the largest clique block", what="largest-block reduction")
 
     # --- Benchmark 1 -------------------------------------------------------------------
     row("b1_area_S", 132, "4.32", S_hex, CF, what="Area(S) hexagon")
@@ -816,13 +827,25 @@ def build_rows(logs=DEFAULT_LOGS, numeric=True):
     row("f6_pct", 507, "55.13", 100 * a6 / S_box, CF, what="Fig 6 caption %")
 
     # --- Benchmark 7 -------------------------------------------------------------------
-    row("b7_basis4", 513, "34", math.comb(4 + 3, 3) - 1, CF, what="dense monomial basis d=4 (no constant)")
-    row("b7_basis8", 513, "164", math.comb(8 + 3, 3) - 1, CF, what="dense monomial basis d=8 (no constant)")
-    row("b7_vars4", 513, "595", 34 * 35 // 2, CF, what="Gram variables d=4")
-    row("b7_vars8", 513, "13,530", 164 * 165 // 2, CF, tex="13{,}530", what="Gram variables d=8")
-    row("b7_entries", 513, "23", (164 / 34) ** 2, CF, cmp="ge", what="'over 23x more entries'")
-    row("b7_clique_vars", 519, "55", 10 * 11 // 2, CF, what="clique Gram variables")
-    row("b7_gram_red", 519, "246", (164 * 165 / 2) / 55, CF, what="Gram reduction")
+    # Nonconstant degree <= 3 basis for the dense W Gram matrix (Phi vanishes to second order at
+    # the equilibrium). The lateral blocks of NineBusSparseSOS.lean use the 9 nonconstant
+    # monomials in 2 variables; the star-coupling block keeps the constant (10 monomials).
+    n4, n8 = monomial_basis_size(4, 3, False), monomial_basis_size(8, 3, False)
+    n_lat, n_star = monomial_basis_size(2, 3, False), monomial_basis_size(2, 3, True)
+    g4, g8, g_lat, g_star = gram_entries(n4), gram_entries(n8), gram_entries(n_lat), gram_entries(n_star)
+    g_total = 4 * g_lat + g_star  # four lateral blocks plus the star-coupling block
+    row("b7_formula", 513, "1", F(math.comb(8 + 3, 3) - n8), CF, tex=r"\binom{d+3}{3}-1", cmp="exact",
+        what="basis formula omits exactly the constant")
+    row("b7_basis4", 513, "34", n4, CF, what="dense monomial basis d=4 (no constant)")
+    row("b7_basis8", 513, "164", n8, CF, what="dense monomial basis d=8 (no constant)")
+    row("b7_vars4", 513, "595", g4, CF, what="independent Gram entries d=4")
+    row("b7_vars8", 513, "13,530", g8, CF, tex="13{,}530", what="independent Gram entries d=8")
+    row("b7_dense_ratio", 513, "22.7", g8 / g4, CF, what="independent-entry ratio d=8 / d=4")
+    row("b7_lateral_vars", 519, "45", g_lat, CF, what="lateral clique independent Gram entries")
+    row("b7_star_vars", 519, "55", g_star, CF, what="star-coupling block independent Gram entries")
+    row("b7_gram_red", 519, "246", g8 / g_star, CF, what="largest-block reduction")
+    row("b7_total_vars", 519, "235", g_total, CF, what="independent Gram entries over the five blocks")
+    row("b7_total_ratio", 519, "57.6", g8 / g_total, CF, what="total reduction")
     vol_S7 = 2.4 ** 8
     lo7, hi7 = B7.coord_range(0)
     row("b7_vol", 521, "1.0932", v7, CF, what="Vol_8(Omega_c7)")

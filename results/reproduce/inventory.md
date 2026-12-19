@@ -31,7 +31,7 @@ Before this change no script in the repository drew any of the five figures (`pr
 | intro_b4_ratio | 106 | Bench 4 vol / 4D ceiling | 1.72 | scripts/paper_numbers.py (closed form) | matched |
 | intro_b5_ratio | 106 | Bench 5 vol / 4D ceiling | 2.19 | scripts/paper_numbers.py (closed form) | matched |
 | intro_b6_ratio | 107 | Bench 6 area / 2D ceiling | 2.11 | scripts/paper_numbers.py (closed form) | matched |
-| intro_b7_gram | 107 | Gram reduction | 246 | scripts/paper_numbers.py (closed form) | matched |
+| intro_b7_gram | 107 | largest-block reduction | 246 | scripts/paper_numbers.py (closed form) | matched |
 | b1_area_S | 132 | Area(S) hexagon | 4.32 | scripts/paper_numbers.py (closed form) | matched |
 | b1_dist_u1 | 137 | distance u* to u1=1.2 | 0.3 | scripts/paper_numbers.py (closed form) | matched |
 | b1_dist_u12 | 137 | distance u* to u1-u2=1.2 | 0.5 | scripts/paper_numbers.py (closed form) | matched |
@@ -223,13 +223,17 @@ Before this change no script in the repository drew any of the five figures (`pr
 | b6_mode_gap | 502 | difference of omega-dot between modes at (1, 1/10) | 1/20 | scripts/paper_numbers.py (closed form) | matched |
 | f6_area | 507 | Fig 6 caption area | 3.1758 | scripts/paper_numbers.py (closed form) | matched |
 | f6_pct | 507 | Fig 6 caption % | 55.13 | scripts/paper_numbers.py (closed form) | matched |
+| b7_formula | 513 | basis formula omits exactly the constant | 1 | scripts/paper_numbers.py (closed form) | matched |
 | b7_basis4 | 513 | dense monomial basis d=4 (no constant) | 34 | scripts/paper_numbers.py (closed form) | matched |
 | b7_basis8 | 513 | dense monomial basis d=8 (no constant) | 164 | scripts/paper_numbers.py (closed form) | matched |
-| b7_vars4 | 513 | Gram variables d=4 | 595 | scripts/paper_numbers.py (closed form) | matched |
-| b7_vars8 | 513 | Gram variables d=8 | 13,530 | scripts/paper_numbers.py (closed form) | matched |
-| b7_entries | 513 | 'over 23x more entries' | 23 | scripts/paper_numbers.py (closed form) | matched |
-| b7_clique_vars | 519 | clique Gram variables | 55 | scripts/paper_numbers.py (closed form) | matched |
-| b7_gram_red | 519 | Gram reduction | 246 | scripts/paper_numbers.py (closed form) | matched |
+| b7_vars4 | 513 | independent Gram entries d=4 | 595 | scripts/paper_numbers.py (closed form) | matched |
+| b7_vars8 | 513 | independent Gram entries d=8 | 13,530 | scripts/paper_numbers.py (closed form) | matched |
+| b7_dense_ratio | 513 | independent-entry ratio d=8 / d=4 | 22.7 | scripts/paper_numbers.py (closed form) | matched |
+| b7_lateral_vars | 519 | lateral clique independent Gram entries | 45 | scripts/paper_numbers.py (closed form) | matched |
+| b7_star_vars | 519 | star-coupling block independent Gram entries | 55 | scripts/paper_numbers.py (closed form) | matched |
+| b7_gram_red | 519 | largest-block reduction | 246 | scripts/paper_numbers.py (closed form) | matched |
+| b7_total_vars | 519 | independent Gram entries over the five blocks | 235 | scripts/paper_numbers.py (closed form) | matched |
+| b7_total_ratio | 519 | total reduction | 57.6 | scripts/paper_numbers.py (closed form) | matched |
 | b7_vol | 521 | Vol_8(Omega_c7) | 1.0932 | scripts/paper_numbers.py (closed form) | matched |
 | b7_pct | 521 | % of S7 | 0.0993 | scripts/paper_numbers.py (closed form) | matched |
 | b7_volS | 521 | Vol_8(S7) | 1100.7531 | scripts/paper_numbers.py (closed form) | matched |
