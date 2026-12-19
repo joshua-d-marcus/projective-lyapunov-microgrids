@@ -18,11 +18,13 @@ comprising a grid-forming PCC slack bus `0` feeding 4 two-bus lossy laterals:
 - **Lateral 4 (`D₇ = D₈ = 1`)**: `0 — 7 — 8`, `d* = (1/5, 1/10)`
 
 ### Chordal-Sparse Breakthrough (`d = 8`)
-- Dense Degree-6 Putinar SOS in `d = 8` requires a **`164 × 164`** Gram matrix (`13,530` variables),
-  which is intractable in Lean 4.
+- Dense Degree-6 Putinar SOS in `d = 8` over the nonconstant degree-≤3 basis needs a
+  **`164 × 164`** Gram matrix (`13,530` independent entries).
 - Using `SparseSOSReflect.chordal_star_assembly`, the 8D Lie derivative decomposes **exactly**
-  into 4 decoupled 2-variable chordal cliques (max Gram size **`10 × 10`**, a **`246×` reduction**
-  in Gram-matrix entries) and compiles in Lean 4 in under 60 seconds!
+  into 4 decoupled 2-variable chordal cliques (`9 × 9` Gram blocks, 45 independent entries each)
+  plus a star-coupling bound that keeps the constant monomial (`10 × 10`, 55 entries). The largest
+  block has `246×` fewer independent entries than the dense matrix; the five blocks together have
+  235 (`57.6×` fewer). Counts exclude the Putinar multipliers.
 - **Certified 8D Volume**: `Vol₈(Ω_{c₇}) ≈ 1.0932`, beating the 8D Universal Single-Quadratic
   Ceiling (`0.8679`) by **`1.26×` (`+26.0%`)** with `L₇ ≥ 1/5` on `Ω_{c₇}`.
 
@@ -241,7 +243,7 @@ private lemma hc_1_10 : |Real.cos (1 / 10 : ℝ) - (9950 / 10000 : ℝ)| ≤ 1 /
     (by unfold cosLoNonneg SCALER SCALE fdiv cdiv; norm_num)
     (by unfold cosHiNonneg SCALER SCALE fdiv cdiv; norm_num)
 
-/-! ### 4. Chordal-Sparse 2-Variable Clique Putinar SOS Certificates (Max Gram Size `10 × 10`) -/
+/-! ### 4. Chordal-Sparse 2-Variable Clique Putinar SOS Certificates (`9 × 9` Lateral Blocks, `10 × 10` Star Block) -/
 
 set_option maxHeartbeats 800000 in
 private lemma clique1_head_decay (x y : ℝ)

@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import paper_numbers as pn
 
-B7_ROWS = ("b7_basis4", "b7_basis8", "b7_vars4", "b7_vars8", "b7_formula", "b7_ratio",
+B7_ROWS = ("b7_basis4", "b7_basis8", "b7_vars4", "b7_vars8", "b7_formula", "b7_dense_ratio",
            "b7_lateral_vars", "b7_star_vars", "b7_gram_red", "b7_total_vars", "b7_total_ratio")
 
 
@@ -83,7 +83,7 @@ class TestBenchmark7Counts(unittest.TestCase):
     def test_ratio_mutation_is_detected(self):
         for new in ("23.3", "23.0", "246.0"):
             with self.subTest(new=new):
-                self.assertEqual(self.mutated("b7_ratio", "22.7", new)["status"], "mismatched")
+                self.assertEqual(self.mutated("b7_dense_ratio", "22.7", new)["status"], "mismatched")
 
 
 if __name__ == "__main__":
