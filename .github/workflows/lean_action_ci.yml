@@ -26,7 +26,7 @@ jobs:
 
       - name: Install Python dependencies
         run: |
-          python3 -m pip install numpy==2.5.5 scipy==1.18.1 cvxpy==1.9.4
+          python3 -m pip install numpy==2.5.5 scipy==1.18.1 cvxpy==1.9.4 numba==0.68.1
           python3 -c "import numpy, scipy, cvxpy; print('numpy', numpy.__version__, 'scipy', scipy.__version__, 'cvxpy', cvxpy.__version__)"
 
       - name: Python regression tests (v5.1 findings)

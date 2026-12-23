@@ -19,6 +19,7 @@ checks. This path performs no operational feasibility certification.
 | Normalized, decoupled branch dynamics for the generated case | `f_net`, `auto_net_roa_theorem` and `auto_net_solution_exists` in Case9RadialAutoCert.lean | Shared-bus dynamics and operating limits are outside the generated proof. |
 | Geometry, robustness, contingency and controller results | QuadraticCeiling.lean, RobustBoxSineCert.lean, NMinus1ContingencyCert.lean, NMinus1ProjectiveFamily.lean, CoupledPQVfCert.lean and ProjectiveCBFInverter.lean, as scoped in the [README](README.md#formalization-scope--trust-boundary) | Each statement retains its model and trajectory hypotheses. |
 | Numerical comparisons in the preprint | scripts/paper_numbers.py and results/reproduce/paper_numbers.csv | Numerical evidence only. Some rows have no generator. A search that fails to find a violation cannot establish nonexistence. |
+| A two-state inverter model gives fault clearing times within 4% of two laboratory measurements, and at most 1.3% above a detailed simulation on three weak-grid plants | scripts/limiter_model_check.py, tests/test_limiter_model.py and results/limiter_model/, explained in [docs/limiter-model.md](docs/limiter-model.md) | Numerical evidence only. Needs a known limiter type and grid-current feedforward or a virtual impedance. Forward grid-angle jumps and one strong-grid case are not matched. No Lean theorem uses this model. |
 
 ## Coupled feeder transfer test
 

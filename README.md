@@ -52,6 +52,14 @@ small box about the rounded centre, and checks a different interior point
 with 119.13 MW of active flow on a 100 MVA line. These operating-limit
 calculations are outside Lean. See [the derivation](open_problems.md#operating-limits).
 
+## Which inverter model is trusted for fault times?
+
+[docs/limiter-model.md](docs/limiter-model.md) compares a two-state inverter
+model with laboratory results and a detailed simulation. It supports fault
+clearing times with a 10% margin when the current-limiter type is known, and
+it lists the cases that do not match. No Lean theorem in this repository uses
+this model yet.
+
 ## Benchmarks & Modules
 
 Areas, ratios and percentages below are computed outside Lean (see the paper and scripts).
