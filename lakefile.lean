@@ -93,4 +93,10 @@ lean_lib ClearingTime
 lean_lib LimitedInverter
 
 @[default_target]
+lean_lib ClearingTimeCheck
+
+@[default_target]
+lean_lib ClearingTimePlants
+
+@[default_target]
 lean_lib ClearingTimeExistence

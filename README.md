@@ -57,8 +57,27 @@ calculations are outside Lean. See [the derivation](open_problems.md#operating-l
 [docs/limiter-model.md](docs/limiter-model.md) compares a two-state inverter
 model with laboratory results and a detailed simulation. It supports fault
 clearing times with a 10% margin when the current-limiter type is known, and
-it lists the cases that do not match. No Lean theorem in this repository uses
-this model yet.
+it lists the cases that do not match.
+
+## How long a fault does an inverter survive?
+
+For one grid-forming inverter with a current limiter on a weak grid, Lean
+proves a fault duration that is survived for every setpoint, reactance and
+current limit inside the stated tolerances, for any limiter without memory that
+adds resistance or reactance, and for any balanced fault that leaves at most
+30% voltage. The three plants, what is proved and what is only simulated are in
+[docs/clearing-time.md](docs/clearing-time.md).
+
+| Plant | Proved (two-state model) | After the 10% model margin | Simulated worst case |
+|---|---|---|---|
+| 1: 1% droop, 30 Hz filter, reactance 0.48 | 65 ms | 59 ms | 70.8 ms |
+| 2: 2% droop, 5 Hz filter, reactance 0.48 | 37 ms | 33 ms | 43.2 ms |
+| 3: 1% droop, 5 Hz filter, reactance 0.82 | 155 ms | 140 ms | 183.0 ms |
+
+For another plant, run `python scripts/clearing_time.py --help`. It uses only
+the Python standard library and can write a Lean file with the proof. It is a
+screen that decides which cases need detailed simulation. It does not replace
+that simulation.
 
 ## Benchmarks & Modules
 
@@ -80,9 +99,10 @@ Areas, ratios and percentages below are computed outside Lean (see the paper and
 | Ext. `RobustBoxSineCert.lean` | 2 | ±10% damping × ±5% susceptance box, sine/cosine model | — | — | four vertex degree-6 Putinar SOS + affine interpolation | `robust_box_roa_theorem` |
 | Ext. `ProjectiveCBF.lean` | — | closed-form CBF projection | — | — | generic lemmas (see trust boundary) | none |
 | Ext. `ProjectiveCBFInverter.lean` | 2 | CBF filter on the simulated inverter model, safe box $\lvert u\rvert, \lvert\omega\rvert \le 1.2$ | — | — | S-lemma box containment + filter margin | `cbf_inverter_safe` |
+| `ClearingTimePlants.lean` | 2 | one inverter, continuous current limiter, ±5% setpoint, ±10% reactance, ±5% limit | — | — | swing energy with a damping credit, certificate in exact fractions | `plant1_survives_65ms`, `plant2_survives_37ms`, `plant3_survives_155ms` |
 | Ext. `SolutionExistence.lean` | 2–8 | Benchmarks 1–5, 7, coupled P–Q–V, each N-1 mode | — | — | Picard–Lindelöf on the box-clamped field (`TrajectoryExistence.lean`) | `benchmark1_solution_exists` … `n_minus_1_solution_exists` |
 
-Supporting modules: `ClearingTime.lean`, `LimitedInverter.lean`, `ClearingTimeExistence.lean`, `Spec.lean`, `SinBounds.lean`, `CosBounds.lean`, `CertTree.lean`, `CertTree2ndOrder.lean`, `CertTreeLossy.lean`, `SOSReflect.lean`, `SparseSOSReflect.lean`, `FiveBusSOSData.lean`, `ThreeMachineSOSData.lean`, `TrajectoryStability.lean`, `TrajectoryExistence.lean`.
+Supporting modules: `ClearingTime.lean`, `LimitedInverter.lean`, `ClearingTimeCheck.lean`, `ClearingTimeExistence.lean`, `Spec.lean`, `SinBounds.lean`, `CosBounds.lean`, `CertTree.lean`, `CertTree2ndOrder.lean`, `CertTreeLossy.lean`, `SOSReflect.lean`, `SparseSOSReflect.lean`, `FiveBusSOSData.lean`, `ThreeMachineSOSData.lean`, `TrajectoryStability.lean`, `TrajectoryExistence.lean`.
 
 ## Reproducing the Verification
 
