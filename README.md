@@ -82,7 +82,7 @@ Areas, ratios and percentages below are computed outside Lean (see the paper and
 | Ext. `ProjectiveCBFInverter.lean` | 2 | CBF filter on the simulated inverter model, safe box $\lvert u\rvert, \lvert\omega\rvert \le 1.2$ | — | — | S-lemma box containment + filter margin | `cbf_inverter_safe` |
 | Ext. `SolutionExistence.lean` | 2–8 | Benchmarks 1–5, 7, coupled P–Q–V, each N-1 mode | — | — | Picard–Lindelöf on the box-clamped field (`TrajectoryExistence.lean`) | `benchmark1_solution_exists` … `n_minus_1_solution_exists` |
 
-Supporting modules: `Spec.lean`, `SinBounds.lean`, `CosBounds.lean`, `CertTree.lean`, `CertTree2ndOrder.lean`, `CertTreeLossy.lean`, `SOSReflect.lean`, `SparseSOSReflect.lean`, `FiveBusSOSData.lean`, `ThreeMachineSOSData.lean`, `TrajectoryStability.lean`, `TrajectoryExistence.lean`.
+Supporting modules: `ClearingTime.lean`, `LimitedInverter.lean`, `ClearingTimeExistence.lean`, `Spec.lean`, `SinBounds.lean`, `CosBounds.lean`, `CertTree.lean`, `CertTree2ndOrder.lean`, `CertTreeLossy.lean`, `SOSReflect.lean`, `SparseSOSReflect.lean`, `FiveBusSOSData.lean`, `ThreeMachineSOSData.lean`, `TrajectoryStability.lean`, `TrajectoryExistence.lean`.
 
 ## Reproducing the Verification
 
