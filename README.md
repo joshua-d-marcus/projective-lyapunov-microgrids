@@ -6,9 +6,11 @@
 
 Machine-checked **Lean 4 / Mathlib4 (`v4.16.0`)** formalization of projective rational Lyapunov functions $V(x) = \frac{\Delta x^\top Q \Delta x}{1 - w^\top \Delta x}$ certifying regions of attraction (RoA) inside safe polytopes for droop-controlled and grid-forming (GFM) inverter models, accompanying the preprint [`paper/marcus_2026_projective_lyapunov_microgrids.pdf`](paper/marcus_2026_projective_lyapunov_microgrids.pdf) (LaTeX source in [`paper/`](paper/)).
 
-All 29 Lean modules build with **zero `sorry`, zero `native_decide`**, and every audited theorem depends only on `[propext, Classical.choice, Quot.sound]`.
+[CI](.github/workflows/lean_action_ci.yml) runs the default Lean build and checks listed theorems against the axiom allowlist `[propext, Classical.choice, Quot.sound]`.
 
 Repository: <https://github.com/joshua-d-marcus/projective-lyapunov-microgrids>
+
+See the [claims index](CLAIMS.md) and [open problems](open_problems.md) for the model assumptions and acceptance checks.
 
 ## Formalization Scope & Trust Boundary
 
@@ -31,6 +33,52 @@ Repository: <https://github.com/joshua-d-marcus/projective-lyapunov-microgrids>
 - The certificate emitted from a JSON spec by `projective_verify.py --emit-lean` (2D `second_order_gfm` specs) states the model ODE with `Real.sin` and `Real.cos`, proves decay of the full quotient-rule numerator on $\Omega_c$ through the `SOSReflect` sine/cosine envelopes, proves the `HasDerivAt` chain rule for $V$ along solutions, and proves a trajectory theorem (`auto_json_roa_theorem`). Safety-face containment of $\Omega_c$ is checked in exact rational arithmetic in Python, not in the emitted file. CI compiles the emitted file for `examples/gfm_lossy_valid.json`.
 - `ProjectiveCBF.lean` proves generic facts about the closed-form half-space projection (feasibility, minimum norm) and a scalar barrier invariance lemma. `ProjectiveCBFInverter.lean` instantiates them on the inverter model of `scripts/projective_cbf_sim.py`: `cbf_inverter_safe` proves that, for any nominal control, every closed-loop solution with the filtered control that starts in $\Omega_c$ stays in $\Omega_c$ and in the safe box. The solution is a hypothesis (existence for the discontinuous closed loop is not proved).
 
+## Does the generated envelope transfer to the coupled feeder?
+
+[Case9CoupledBoundary.lean](Case9CoupledBoundary.lean) tests the same `E_net`
+with the file injections and impedances, unit voltages, a fixed bus 1,
+and positive damping D₂ = 0.1 and D₃…D₉ = 1. The damping is an explicit
+choice absent from the MATPOWER file. For any supplied path with the specified instantaneous velocities
+at `witness`, `immediate_exit` states that the path starts on the boundary
+and lies outside for every sufficiently small positive time increment.
+The theorem `exists_exiting_solution` constructs a local solution
+through that point by Picard–Lindelöf. This rules out invariance of this
+envelope for the specified coupled field. It leaves the diagonal theorem
+intact and says nothing about instability of the feeder.
+
+Run `python3 scripts/check_case9_boundary.py` for an independent rational
+check. It also bounds the slack power required by any equilibrium in a
+small box about the rounded centre, and checks a different interior point
+with 119.13 MW of active flow on a 100 MVA line. These operating-limit
+calculations are outside Lean. See [the derivation](open_problems.md#operating-limits).
+
+## Which inverter model is trusted for fault times?
+
+[docs/limiter-model.md](docs/limiter-model.md) compares a two-state inverter
+model with laboratory results and a detailed simulation. It supports fault
+clearing times with a 10% margin when the current-limiter type is known, and
+it lists the cases that do not match.
+
+## How long a fault does an inverter survive?
+
+For one grid-forming inverter with a current limiter on a weak grid, Lean
+proves a fault duration that is survived for every setpoint, reactance and
+current limit inside the stated tolerances, for any limiter without memory that
+adds resistance or reactance, and for any balanced fault that leaves at most
+30% voltage. The three plants, what is proved and what is only simulated are in
+[docs/clearing-time.md](docs/clearing-time.md).
+
+| Plant | Proved (two-state model) | After the 10% model margin | Simulated worst case |
+|---|---|---|---|
+| 1: 1% droop, 30 Hz filter, reactance 0.48 | 65 ms | 59 ms | 70.8 ms |
+| 2: 2% droop, 5 Hz filter, reactance 0.48 | 37 ms | 33 ms | 43.2 ms |
+| 3: 1% droop, 5 Hz filter, reactance 0.82 | 155 ms | 140 ms | 183.0 ms |
+
+For another plant, run `python scripts/clearing_time.py --help`. It uses only
+the Python standard library and can write a Lean file with the proof. It is a
+screen that decides which cases need detailed simulation. It does not replace
+that simulation.
+
 ## Benchmarks & Modules
 
 Areas, ratios and percentages below are computed outside Lean (see the paper and scripts).
@@ -51,9 +99,10 @@ Areas, ratios and percentages below are computed outside Lean (see the paper and
 | Ext. `RobustBoxSineCert.lean` | 2 | ±10% damping × ±5% susceptance box, sine/cosine model | — | — | four vertex degree-6 Putinar SOS + affine interpolation | `robust_box_roa_theorem` |
 | Ext. `ProjectiveCBF.lean` | — | closed-form CBF projection | — | — | generic lemmas (see trust boundary) | none |
 | Ext. `ProjectiveCBFInverter.lean` | 2 | CBF filter on the simulated inverter model, safe box $\lvert u\rvert, \lvert\omega\rvert \le 1.2$ | — | — | S-lemma box containment + filter margin | `cbf_inverter_safe` |
+| `ClearingTimePlants.lean` | 2 | one inverter, continuous current limiter, ±5% setpoint, ±10% reactance, ±5% limit | — | — | swing energy with a damping credit, certificate in exact fractions | `plant1_survives_65ms`, `plant2_survives_37ms`, `plant3_survives_155ms` |
 | Ext. `SolutionExistence.lean` | 2–8 | Benchmarks 1–5, 7, coupled P–Q–V, each N-1 mode | — | — | Picard–Lindelöf on the box-clamped field (`TrajectoryExistence.lean`) | `benchmark1_solution_exists` … `n_minus_1_solution_exists` |
 
-Supporting modules: `Spec.lean`, `SinBounds.lean`, `CosBounds.lean`, `CertTree.lean`, `CertTree2ndOrder.lean`, `CertTreeLossy.lean`, `SOSReflect.lean`, `SparseSOSReflect.lean`, `FiveBusSOSData.lean`, `ThreeMachineSOSData.lean`, `TrajectoryStability.lean`, `TrajectoryExistence.lean`.
+Supporting modules: `ClearingTime.lean`, `LimitedInverter.lean`, `ClearingTimeCheck.lean`, `ClearingTimeExistence.lean`, `Spec.lean`, `SinBounds.lean`, `CosBounds.lean`, `CertTree.lean`, `CertTree2ndOrder.lean`, `CertTreeLossy.lean`, `SOSReflect.lean`, `SparseSOSReflect.lean`, `FiveBusSOSData.lean`, `ThreeMachineSOSData.lean`, `TrajectoryStability.lean`, `TrajectoryExistence.lean`.
 
 ## Reproducing the Verification
 
@@ -75,8 +124,8 @@ python3 scripts/projective_verify.py examples/gfm_lossy_valid.json --emit-lean /
 python3 scripts/projective_verify.py examples/gfm_invalid_counterexample.json   # S-lemma counterexample
 python3 scripts/projective_verify.py examples/gfm_invalid_lie.json              # Lie-derivative counterexample
 
-# MATPOWER import + chordal-sparse SOS + Lean emitter (regenerates the module built by lake)
-python3 scripts/projective_verify.py --matpower examples/case9_radial.m --emit-lean Case9RadialAutoCert.lean
+# Explicit reproduction of the normalized, decoupled approximation only
+python3 scripts/projective_verify.py --matpower examples/case9_radial.m --network-model decoupled --emit-lean Case9RadialAutoCert.lean
 
 # Regression tests for the pipeline (input validation, derivative numerator, imported equilibrium)
 python3 -m unittest discover -s tests -v
@@ -87,6 +136,15 @@ python3 scripts/projective_cbf_sim.py   # latency figures are machine-dependent
 python3 scripts/n_minus_1_cct.py
 python3 scripts/n_minus_1_comparison.py  # analytic same-mode generation-trip comparison
 ```
+
+**Network model selection.** A MATPOWER or PyPSA request without an explicit
+model, or with `--network-model coupled`, stops before synthesis. The current
+emitter cannot certify shared-bus dynamics. To reproduce the simplified
+experiment, pass `--network-model decoupled`. Direct Python callers must
+supply the keyword `model="decoupled"` to both `synthesize_chordal_network`
+and `emit_lean_chordal`. The approximation ignores generator and line limits.
+PyPSA import also ignores loads and assumes per-unit branch impedances.
+See [the refusal tests](tests/test_feeder_import.py).
 
 A falsification pass that finds no counterexample is not a proof; only the emitted Lean file, once it compiles, is a check.
 
@@ -107,7 +165,13 @@ It runs the fast generator scripts (logs in `results/reproduce/logs/`), draws th
 - `results/reproduce/inventory.md`: every number and figure with its generator;
 - `results/reproduce/summary.txt`: counts per status, mismatches, wall time and package versions.
 
-Status values: `matched` (rounds to the printed value at its last digit), `mismatched`, `no generator` (no script produces it and it is not recomputed), `machine-dependent` (CBF latency, recorded but not compared), `not run`. The exit status is nonzero when any number mismatches. Closed-form numbers (areas, volumes, ceilings, ratios) are computed from the certificate data; a few numbers that no script produced (Bregman and energy sublevel areas, RK4 true-RoA grids, outward normal flow, the $\mathcal{S}_{\mathrm{sym}}$ clearing-time ceilings) are recomputed numerically in `paper_numbers.py` from the definitions stated in the paper. These are numerical checks, not proofs. The slow generators (`certificate_family_sweep.py`; the degree-4 SOS baseline) are not rerun by default; their committed outputs in `results/` are read. Fast checks: `python -m unittest tests.test_paper_numbers -v`.
+The [comparison tests](tests/test_reporting_mutations.py) change fractions,
+table signs and sweep results in memory. The checker compares exact fractions
+without rounding, checks signed table cells at their listed source lines,
+and recomputes each entry-time winner from the saved sweep. When editing the
+manuscript, update line references for signed and exact values.
+
+The status values are `matched` (equal for fractions, rounded at the last printed digit otherwise), `mismatched`, `no generator` (no script produces it and it is not recomputed), `machine-dependent` (CBF latency, recorded but not compared), `not run`. The exit status is nonzero when any number mismatches. Closed-form numbers (areas, volumes, ceilings, ratios) are computed from the certificate data; a few numbers that no script produced (Bregman and energy sublevel areas, RK4 true-RoA grids, outward normal flow, the $\mathcal{S}_{\mathrm{sym}}$ clearing-time ceilings) are recomputed numerically in `paper_numbers.py` from the definitions stated in the paper. These are numerical checks, not proofs. The slow generators (`certificate_family_sweep.py`; the degree-4 SOS baseline) are not rerun by default; their committed outputs in `results/` are read. Fast checks: `python -m unittest tests.test_paper_numbers -v`.
 
 ## License
 

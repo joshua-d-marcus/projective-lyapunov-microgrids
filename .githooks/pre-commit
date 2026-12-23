@@ -1,0 +1,20 @@
+#!/bin/sh
+# Documentation check (AGENTS.md section 2): a commit that changes Lean
+# sources must also update the claims documentation (CLAIMS.md or
+# README.md) in the same commit.
+# Escape hatch for changes that genuinely do not affect claims
+# (comment-only edits, refactors): ALLOW_NO_DOCS=1 git commit ...
+# and note the reason in the commit message.
+[ -n "$ALLOW_NO_DOCS" ] && exit 0
+staged=$(git diff --cached --name-only)
+case "$staged" in
+  *.lean*)
+    case "$staged" in
+      *CLAIMS.md*|*README.md*) exit 0 ;;
+    esac
+    echo "pre-commit: this commit changes *.lean but neither CLAIMS.md nor README.md." >&2
+    echo "Update the claims documentation in the same commit, or set ALLOW_NO_DOCS=1 and note why in the commit message." >&2
+    exit 1
+    ;;
+esac
+exit 0

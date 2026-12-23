@@ -1,0 +1,24 @@
+source,case,quantity,published,two_state,detailed,note
+LAB,"circular limit, sag to 0.1",clearing time ms,80,83.2,80.0,
+LAB,"virtual impedance, sag to 0.1",clearing time ms,136,140.8,130.3,
+LAB,"virtual impedance, grid angle forward",largest jump deg,44 to 60,70.5,67.5,
+LAB,"virtual impedance, grid angle back",largest jump deg,74 to 76,79.5,74.3,
+LAB,"threshold virtual impedance, sag to 0.1",clearing time ms,110,70.2,,kappa 1.5 read as resistance per unit current (as printed)
+LAB,"threshold virtual impedance, sag to 0.1",clearing time ms,110,115.2,,kappa 1.5 read as impedance per unit current
+UT,"circular limit, sag to 0.2",clearing time ms,35.5,10.0,23.4,limit as published
+UT,"circular limit, grid angle back",largest jump deg,4.14,1.0,2.8,limit as published
+UT,"circular limit, sag to 0.2",clearing time ms,35.5,16.4,36.2,"limit raised 10%, a fitted value"
+UT,"circular limit, grid angle back",largest jump deg,4.14,1.5,3.97,"limit raised 10%, a fitted value"
+PNNL,"circular limit 1.2, grid reactance 0",angle where limiting ends rad,0.218,0.242,,
+PNNL,"circular limit 1.5, grid reactance 0",angle where limiting ends rad,0.279,0.303,,
+PNNL,"circular limit 2, grid reactance 0",angle where limiting ends rad,0.359,0.405,,
+PNNL,"circular limit 2.5, grid reactance 0",angle where limiting ends rad,0.449,0.508,,
+PNNL,"circular limit 1.5, grid reactance 0.1",angle where limiting ends rad,0.429,0.458,,
+PNNL,"circular limit 1.5, grid reactance 0.15",angle where limiting ends rad,0.507,0.535,,
+PNNL,"circular limit 1.5, grid reactance 0.2",angle where limiting ends rad,0.583,0.613,,
+LAB,"circular limit, sag to 0.1",clearing time ms,80,,77.9,"voltage control kvp 0.1, kvi 150, feedforward 1"
+LAB,"circular limit, sag to 0.1",clearing time ms,80,,80.3,"voltage control kvp 1, kvi 600, feedforward 1"
+LAB,"circular limit, sag to 0.1",clearing time ms,80,,78.5,"voltage control kvp 0.3, kvi 150, feedforward 1"
+LAB,"circular limit, sag to 0.1",clearing time ms,80,,48.4,"voltage control kvp 0.1, kvi 150, feedforward 0"
+LAB,"circular limit, sag to 0.1",clearing time ms,80,,74.1,"voltage control kvp 1, kvi 600, feedforward 0"
+LAB,"circular limit, sag to 0.1",clearing time ms,80,,53.6,"voltage control kvp 0.3, kvi 150, feedforward 0"
